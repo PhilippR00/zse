@@ -205,13 +205,14 @@ namespace ZSE.Tests.PlayMode
             simulate.FrameUpdate();
             Assert.That(ui.ActiveTab, Is.EqualTo(HubBunkerTab.Loadout));
 
-            // Issue #170: Traders tab removes duplicate GUTHABEN pill while keeping STASH FREI & persistent top bar CR
+            // Issue #170 & #254: Traders tab removes duplicate GUTHABEN & STASH FREI pills while keeping persistent top bar CR
             DispatchSubmit(rootVisualElement.Q<Button>("tab-traders"));
             for (int i = 0; i < 2; i++) simulate.FrameUpdate();
             Assert.That(rootVisualElement.Q("trader-credits-pill"), Is.Null, "Duplicate trader credits pill must be removed (Issue #170).");
-            Label stashPill = rootVisualElement.Q<Label>("trader-stash-cells-pill");
-            Assert.That(stashPill, Is.Not.Null);
-            Assert.That(stashPill.text, Does.StartWith("STASH FREI:"));
+            Assert.That(rootVisualElement.Q("trader-stash-cells-pill"), Is.Null, "Redundant trader stash cells pill must be removed (Issue #254).");
+            Label traderHeading = rootVisualElement.Q("view-traders").Q<Label>(className: "panel-heading");
+            Assert.That(traderHeading, Is.Not.Null);
+            Assert.That(traderHeading.text, Does.Contain("HANDEL & AUFTRÄGE"));
             Label topBarCredits = rootVisualElement.Q<Label>("hub-credits-value");
             Assert.That(topBarCredits, Is.Not.Null);
             Assert.That(topBarCredits.text, Is.EqualTo(profile.Credits + " CR"));

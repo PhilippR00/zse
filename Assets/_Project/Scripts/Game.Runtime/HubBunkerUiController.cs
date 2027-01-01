@@ -141,7 +141,6 @@ namespace ZSE.Game.Runtime
         private Button _hubInfectionPill;
         private Label _hubCreditsValue;
         private Label _hubXpValue;
-        private Label _hubRaidsValue;
         private Label _footerDeploymentSummary;
         private Label _footerSaveStatus;
         private VisualElement _tabAlertBunker;
@@ -165,11 +164,7 @@ namespace ZSE.Game.Runtime
         private VisualElement _sectorPinsLayer;
         private bool _useProjected3DMap;
         private readonly Dictionary<string, Button> _sectorPinButtonsById = new Dictionary<string, Button>(StringComparer.Ordinal);
-        private Button _loadoutRotateLeftBtn;
-        private Button _loadoutRotateRightBtn;
-        private Button _loadoutZoomToggleBtn;
         private VisualElement _paperdollOpenWindow;
-        private bool _loadoutModZoomActive;
         private bool _isDraggingSurvivor;
         private int _survivorDragPointerId = -1;
         private float _lastSurvivorDragX;
@@ -178,7 +173,6 @@ namespace ZSE.Game.Runtime
         private Button _bunkerFocusMedbayBtn;
         private Button _bunkerFocusGarageBtn;
         private BunkerStationType? _activeBunkerFocus;
-        private Label _deploySectorCode;
         private Label _deployTransportBadge;
         private Label _deployStatusBadge;
         private Label _deploySectorName;
@@ -209,7 +203,6 @@ namespace ZSE.Game.Runtime
         private Button _deployStartRaidButton;
 
         // Tab 2: Loadout / Stash / 3D Character Stage
-        private Label _loadoutStashSummary;
         private readonly Dictionary<StashFilterCategory, Button> _stashFilterButtons = new Dictionary<StashFilterCategory, Button>(5);
         private readonly Dictionary<StashFilterCategory, Action> _stashFilterHandlers = new Dictionary<StashFilterCategory, Action>(5);
         private VisualElement _stashList;
@@ -246,14 +239,6 @@ namespace ZSE.Game.Runtime
         private int _hubDragQuantity;
         private bool _hubDragSplitMode;
         private VisualElement _hubDragGhost;
-        private VisualElement _slotMelee;
-        private VisualElement _slotMeleeIcon;
-        private Label _slotMeleeValue;
-        private VisualElement _slotFirearm;
-        private VisualElement _slotFirearmIcon;
-        private Label _slotFirearmValue;
-        private VisualElement _slotArmorSpecialist;
-        private Label _slotArmorSpecialistValue;
         private Label _statDamageMitigationValue;
         private Label _statBleedMitigationValue;
         private Label _statNoiseValue;
@@ -293,7 +278,6 @@ namespace ZSE.Game.Runtime
         private Button _loadoutToMapButton;
 
         // Tab 3: Bunker
-        private VisualElement _bunkerBottomDock;
         private VisualElement _bunkerOverviewStrip;
         private Button _bunkerOvWorkbenchBtn;
         private Button _bunkerOvMedbayBtn;
@@ -309,7 +293,6 @@ namespace ZSE.Game.Runtime
         private VisualElement _bunkerCardGarage;
         private VisualElement _bunkerStationTiersDetail;
         private VisualElement _bunkerBottomSplit;
-        private Label _bunkerPlayerLevelPill;
         private Label _bunkerActiveCount;
         private Label _bunkerVehiclePill;
         private VisualElement _bunkerFeedbackBanner;
@@ -359,7 +342,6 @@ namespace ZSE.Game.Runtime
         private VisualElement _crewRolesRowBottom;
 
         // Tab 5: Traders
-        private Label _traderStashCellsPill;
         private VisualElement _traderFeedbackBanner;
         private Label _traderFeedbackText;
         private VisualElement _traderPortraitMedic;
@@ -397,7 +379,6 @@ namespace ZSE.Game.Runtime
         // Tab 6: Crafting
         private Label _craftingWorkbenchPill;
         private Label _craftingMedbayPill;
-        private Label _craftingStashCellsPill;
         private VisualElement _craftingFeedbackBanner;
         private Label _craftingFeedbackText;
         private VisualElement _craftingRecipeList;
@@ -406,6 +387,7 @@ namespace ZSE.Game.Runtime
         private Button _craftingFilterWorkbenchBtn;
         private Button _craftingFilterMedbayBtn;
         private TextField _craftingSearchInput;
+        private Button _craftingSearchClearBtn;
         private VisualElement _craftingGroupFilterBar;
         private VisualElement _craftingTierFilterBar;
         private CraftingStationFilter _craftingStationFilter = CraftingStationFilter.Workbench;
@@ -429,8 +411,6 @@ namespace ZSE.Game.Runtime
         private Label _charSurvivalRateValue;
         private Label _charCrewBonusBadge;
         private VisualElement _charActiveBonusesList;
-        private Label _charDossierIdentityLine;
-        private Button _charOpenCrewBtn;
         private Label _charSkillPointsPill;
         private Label _charBranchSummaryPill;
         private Button _charRespecButton;
@@ -441,6 +421,7 @@ namespace ZSE.Game.Runtime
         private Button _skillTabStealthBtn;
         private Button _skillTabLogisticsBtn;
         private VisualElement _skillFirearmsFilterBar;
+        private VisualElement _skillWeaponLegendBar;
         private Button _skillFilterAllBtn;
         private Button _skillFilter9mmBtn;
         private Button _skillFilter12gBtn;
@@ -610,7 +591,6 @@ namespace ZSE.Game.Runtime
         public event Action<string> TraderSelected;
         public event Action<BunkerStationType?> BunkerStationFocusRequested;
         public event Action<float> SurvivorRotateDeltaRequested;
-        public event Action<bool> LoadoutModFocusToggled;
         public event Action<string, string> TraderBuyRequested;
         public event Action<string, string, int> TraderSellRequested;
         public event Action<string> ContractAcceptRequested;
@@ -1329,7 +1309,6 @@ namespace ZSE.Game.Runtime
             _hubInfectionPill = Root.Q<Button>("hub-infection-pill");
             _hubCreditsValue = Root.Q<Label>("hub-credits-value");
             _hubXpValue = Root.Q<Label>("hub-xp-value");
-            _hubRaidsValue = Root.Q<Label>("hub-raids-value");
             _footerDeploymentSummary = Root.Q<Label>("footer-deployment-summary");
             _footerSaveStatus = Root.Q<Label>("footer-save-status");
             _tabAlertBunker = Root.Q("tab-alert-bunker");
@@ -1357,15 +1336,11 @@ namespace ZSE.Game.Runtime
             _mapHomebaseLabel = Root.Q<Label>("map-homebase-label");
             _mapEastStrip = Root.Q<Label>("map-east-strip");
             _sectorPinsLayer = Root.Q("sector-pins-layer");
-            _loadoutRotateLeftBtn = Root.Q<Button>("loadout-rotate-left-btn");
-            _loadoutRotateRightBtn = Root.Q<Button>("loadout-rotate-right-btn");
-            _loadoutZoomToggleBtn = Root.Q<Button>("loadout-zoom-toggle-btn");
             _paperdollOpenWindow = Root.Q("paperdoll-open-window");
             _bunkerFocusOverviewBtn = Root.Q<Button>("bunker-focus-overview-btn");
             _bunkerFocusWorkbenchBtn = Root.Q<Button>("bunker-focus-workbench-btn");
             _bunkerFocusMedbayBtn = Root.Q<Button>("bunker-focus-medbay-btn");
             _bunkerFocusGarageBtn = Root.Q<Button>("bunker-focus-garage-btn");
-            _deploySectorCode = Root.Q<Label>("deploy-sector-code");
             _deployTransportBadge = Root.Q<Label>("deploy-transport-badge");
             _deployStatusBadge = Root.Q<Label>("deploy-status-badge");
             _deploySectorName = Root.Q<Label>("deploy-sector-name");
@@ -1397,7 +1372,6 @@ namespace ZSE.Game.Runtime
             _deployBlockerActionBtn = Root.Q<Button>("deploy-blocker-action-btn");
             _deployStartRaidButton = Root.Q<Button>("deploy-start-raid-button");
 
-            _loadoutStashSummary = Root.Q<Label>("loadout-stash-summary");
             _stashFilterButtons.Clear();
             RegisterFilterButton(StashFilterCategory.All, "stash-filter-all");
             RegisterFilterButton(StashFilterCategory.Weapons, "stash-filter-weapons");
@@ -1428,14 +1402,6 @@ namespace ZSE.Game.Runtime
             _hubTileUnpackHalfBtn = Root.Q<Button>("hub-tile-unpack-half-btn");
             _hubTileSplitBtn = Root.Q<Button>("hub-tile-split-btn");
             _hubTileTransferBtn = Root.Q<Button>("hub-tile-transfer-btn");
-            _slotMelee = Root.Q("slot-melee");
-            _slotMeleeIcon = Root.Q("slot-melee-icon");
-            _slotMeleeValue = Root.Q<Label>("slot-melee-value");
-            _slotFirearm = Root.Q("slot-firearm");
-            _slotFirearmIcon = Root.Q("slot-firearm-icon");
-            _slotFirearmValue = Root.Q<Label>("slot-firearm-value");
-            _slotArmorSpecialist = Root.Q("slot-armor-specialist");
-            _slotArmorSpecialistValue = Root.Q<Label>("slot-armor-specialist-value");
             _statDamageMitigationValue = Root.Q<Label>("stat-damage-mitigation-value");
             _statBleedMitigationValue = Root.Q<Label>("stat-bleed-mitigation-value");
             _statNoiseValue = Root.Q<Label>("stat-noise-value");
@@ -1476,7 +1442,6 @@ namespace ZSE.Game.Runtime
             _loadoutToMapButton = Root.Q<Button>("loadout-to-map-button");
             QueryModdingElements();
 
-            _bunkerBottomDock = Root.Q("bunker-bottom-dock");
             _bunkerOverviewStrip = Root.Q("bunker-overview-strip");
             _bunkerOvWorkbenchBtn = Root.Q<Button>("bunker-ov-workbench");
             _bunkerOvMedbayBtn = Root.Q<Button>("bunker-ov-medbay");
@@ -1492,7 +1457,6 @@ namespace ZSE.Game.Runtime
             _bunkerCardGarage = Root.Q("bunker-card-garage");
             _bunkerStationTiersDetail = Root.Q("bunker-station-tiers-detail");
             _bunkerBottomSplit = Root.Q("bunker-bottom-split");
-            _bunkerPlayerLevelPill = Root.Q<Label>("bunker-player-level-pill");
             _bunkerActiveCount = Root.Q<Label>("bunker-active-count");
             _bunkerVehiclePill = Root.Q<Label>("bunker-vehicle-pill");
             _bunkerFeedbackBanner = Root.Q("bunker-feedback-banner");
@@ -1540,7 +1504,6 @@ namespace ZSE.Game.Runtime
             _crewRolesRowTop = Root.Q("crew-roles-row-top");
             _crewRolesRowBottom = Root.Q("crew-roles-row-bottom");
 
-            _traderStashCellsPill = Root.Q<Label>("trader-stash-cells-pill");
             _traderFeedbackBanner = Root.Q("trader-feedback-banner");
             _traderFeedbackText = Root.Q<Label>("trader-feedback-text");
             _traderPortraitMedic = Root.Q("trader-portrait-medic");
@@ -1575,7 +1538,6 @@ namespace ZSE.Game.Runtime
 
             _craftingWorkbenchPill = Root.Q<Label>("crafting-workbench-pill");
             _craftingMedbayPill = Root.Q<Label>("crafting-medbay-pill");
-            _craftingStashCellsPill = Root.Q<Label>("crafting-stash-cells-pill");
             _craftingFeedbackBanner = Root.Q("crafting-feedback-banner");
             _craftingFeedbackText = Root.Q<Label>("crafting-feedback-text");
             _craftingRecipeList = Root.Q("crafting-recipe-list");
@@ -1584,6 +1546,7 @@ namespace ZSE.Game.Runtime
             _craftingFilterWorkbenchBtn = Root.Q<Button>("crafting-filter-workbench");
             _craftingFilterMedbayBtn = Root.Q<Button>("crafting-filter-medbay");
             _craftingSearchInput = Root.Q<TextField>("crafting-search-input");
+            _craftingSearchClearBtn = Root.Q<Button>("crafting-search-clear-btn");
             _craftingGroupFilterBar = Root.Q("crafting-group-filter-bar");
             _craftingTierFilterBar = Root.Q("crafting-tier-filter-bar");
 
@@ -1602,8 +1565,6 @@ namespace ZSE.Game.Runtime
             _charSurvivalRateValue = Root.Q<Label>("char-survival-rate-value");
             _charCrewBonusBadge = Root.Q<Label>("char-crew-bonus-badge");
             _charActiveBonusesList = Root.Q("char-active-bonuses-list");
-            _charDossierIdentityLine = Root.Q<Label>("char-dossier-identity-line");
-            _charOpenCrewBtn = Root.Q<Button>("char-open-crew-btn");
             _charSkillPointsPill = Root.Q<Label>("char-skillpoints-pill");
             _charBranchSummaryPill = Root.Q<Label>("char-branch-summary-pill");
             _charRespecButton = Root.Q<Button>("char-respec-button");
@@ -1614,6 +1575,7 @@ namespace ZSE.Game.Runtime
             _skillTabStealthBtn = Root.Q<Button>("skill-tab-stealth");
             _skillTabLogisticsBtn = Root.Q<Button>("skill-tab-logistics");
             _skillFirearmsFilterBar = Root.Q("skill-firearms-filter-bar");
+            _skillWeaponLegendBar = Root.Q("skill-weapon-legend-bar");
             _skillFilterAllBtn = Root.Q<Button>("skill-filter-all");
             _skillFilter9mmBtn = Root.Q<Button>("skill-filter-9mm");
             _skillFilter12gBtn = Root.Q<Button>("skill-filter-12g");
@@ -1723,10 +1685,15 @@ namespace ZSE.Game.Runtime
             if (_loadoutSlot1ModBtn != null) _loadoutSlot1ModBtn.clicked += HandleOpenModdingForSlot1;
             if (_loadoutSlot2ModBtn != null) _loadoutSlot2ModBtn.clicked += HandleOpenModdingForSlot2;
             BindModdingControls();
-            if (_craftingSearchInput != null) _craftingSearchInput.RegisterValueChangedCallback(OnCraftingSearchChanged);
-            if (_loadoutRotateLeftBtn != null) _loadoutRotateLeftBtn.clicked += HandleRotateSurvivorLeft;
-            if (_loadoutRotateRightBtn != null) _loadoutRotateRightBtn.clicked += HandleRotateSurvivorRight;
-            if (_loadoutZoomToggleBtn != null) _loadoutZoomToggleBtn.clicked += HandleToggleLoadoutZoom;
+            if (_craftingSearchInput != null)
+            {
+                _craftingSearchInput.focusable = true;
+                _craftingSearchInput.isReadOnly = false;
+                _craftingSearchInput.pickingMode = PickingMode.Position;
+                _craftingSearchInput.RegisterValueChangedCallback(OnCraftingSearchChanged);
+                _craftingSearchInput.RegisterCallback<PointerDownEvent>(OnCraftingSearchPointerDown);
+            }
+            if (_craftingSearchClearBtn != null) _craftingSearchClearBtn.clicked += HandleCraftingSearchClear;
             if (_paperdollOpenWindow != null)
             {
                 _paperdollOpenWindow.RegisterCallback<PointerDownEvent>(OnSurvivorStagePointerDown);
@@ -1735,7 +1702,6 @@ namespace ZSE.Game.Runtime
                 _paperdollOpenWindow.RegisterCallback<PointerCaptureOutEvent>(OnSurvivorStagePointerCaptureOut);
             }
             if (_crewResupplyButton != null) _crewResupplyButton.clicked += HandleCrewResupply;
-            if (_charOpenCrewBtn != null) _charOpenCrewBtn.clicked += HandleJumpToCrew;
             if (_charMigrationDismissBtn != null) _charMigrationDismissBtn.clicked += HandleSkillMigrationDismiss;
             if (_charRespecButton != null) _charRespecButton.clicked += HandleSkillRespec;
             if (_craftingFilterAllBtn != null) _craftingFilterAllBtn.clicked += HandleCraftingFilterAll;
@@ -1864,10 +1830,12 @@ namespace ZSE.Game.Runtime
             if (_loadoutSlot1ModBtn != null) _loadoutSlot1ModBtn.clicked -= HandleOpenModdingForSlot1;
             if (_loadoutSlot2ModBtn != null) _loadoutSlot2ModBtn.clicked -= HandleOpenModdingForSlot2;
             UnbindModdingControls();
-            if (_craftingSearchInput != null) _craftingSearchInput.UnregisterValueChangedCallback(OnCraftingSearchChanged);
-            if (_loadoutRotateLeftBtn != null) _loadoutRotateLeftBtn.clicked -= HandleRotateSurvivorLeft;
-            if (_loadoutRotateRightBtn != null) _loadoutRotateRightBtn.clicked -= HandleRotateSurvivorRight;
-            if (_loadoutZoomToggleBtn != null) _loadoutZoomToggleBtn.clicked -= HandleToggleLoadoutZoom;
+            if (_craftingSearchInput != null)
+            {
+                _craftingSearchInput.UnregisterValueChangedCallback(OnCraftingSearchChanged);
+                _craftingSearchInput.UnregisterCallback<PointerDownEvent>(OnCraftingSearchPointerDown);
+            }
+            if (_craftingSearchClearBtn != null) _craftingSearchClearBtn.clicked -= HandleCraftingSearchClear;
             if (_paperdollOpenWindow != null)
             {
                 _paperdollOpenWindow.UnregisterCallback<PointerDownEvent>(OnSurvivorStagePointerDown);
@@ -1876,7 +1844,6 @@ namespace ZSE.Game.Runtime
                 _paperdollOpenWindow.UnregisterCallback<PointerCaptureOutEvent>(OnSurvivorStagePointerCaptureOut);
             }
             if (_crewResupplyButton != null) _crewResupplyButton.clicked -= HandleCrewResupply;
-            if (_charOpenCrewBtn != null) _charOpenCrewBtn.clicked -= HandleJumpToCrew;
             if (_charMigrationDismissBtn != null) _charMigrationDismissBtn.clicked -= HandleSkillMigrationDismiss;
             if (_charRespecButton != null) _charRespecButton.clicked -= HandleSkillRespec;
             if (_craftingFilterAllBtn != null) _craftingFilterAllBtn.clicked -= HandleCraftingFilterAll;
@@ -2060,8 +2027,6 @@ namespace ZSE.Game.Runtime
             ApplyTexture(_loadoutIconFirearm, ResolveItemIcon(defaultFirearmId, ItemCategory.Firearm));
             ApplyTexture(_loadoutIconAmmo, ResolveItemIcon(defaultAmmoId, ItemCategory.Ammo));
             ApplyTexture(_loadoutIconAntidote, ResolveItemIcon("med_antidote", ItemCategory.Antidote));
-            ApplyTexture(_slotMeleeIcon, ResolveItemIcon(defaultMeleeId, ItemCategory.MeleeWeapon));
-            ApplyTexture(_slotFirearmIcon, ResolveItemIcon(defaultFirearmId, ItemCategory.Firearm));
             ApplyTexture(_bunkerVehicleIcon, ResolveItemIcon("loot_vehicle_parts", ItemCategory.Loot));
             ApplyTexture(_crewStockFoodIcon, ResolveItemIcon("loot_canned_food", ItemCategory.Consumable));
             ApplyTexture(_crewStockWaterIcon, ResolveItemIcon("loot_water_bottle", ItemCategory.Consumable));
@@ -2140,12 +2105,6 @@ namespace ZSE.Game.Runtime
             EmitClickFeedback();
             _craftingStationFilter = CraftingStationFilter.Medbay;
             SelectTab(HubBunkerTab.Crafting, notify: true);
-        }
-
-        private void HandleJumpToCrew()
-        {
-            EmitClickFeedback();
-            SelectTab(HubBunkerTab.Crew, notify: true);
         }
 
         private void HandleJumpToTraderProvisions()
@@ -2302,7 +2261,28 @@ namespace ZSE.Game.Runtime
         private void OnCraftingSearchChanged(ChangeEvent<string> evt)
         {
             _craftingSearchText = evt != null && evt.newValue != null ? evt.newValue : string.Empty;
-            RenderCraftingView();
+            RenderCraftingView(rebuildSubFilters: false);
+        }
+
+        private void OnCraftingSearchPointerDown(PointerDownEvent evt)
+        {
+            if (_craftingSearchInput == null) return;
+            VisualElement focused = _craftingSearchInput.focusController != null
+                ? _craftingSearchInput.focusController.focusedElement as VisualElement
+                : null;
+            if (focused != _craftingSearchInput && (focused == null || !_craftingSearchInput.Contains(focused)))
+            {
+                _craftingSearchInput.Focus();
+            }
+        }
+
+        private void HandleCraftingSearchClear()
+        {
+            EmitClickFeedback();
+            _craftingSearchText = string.Empty;
+            _craftingSearchInput?.SetValueWithoutNotify(string.Empty);
+            RenderCraftingView(rebuildSubFilters: false);
+            _craftingSearchInput?.Focus();
         }
 
         private void UpdateBunkerFocusPills()
@@ -2317,30 +2297,6 @@ namespace ZSE.Game.Runtime
         {
             if (btn == null) return;
             btn.EnableInClassList("stage-focus-pill-active", active);
-        }
-
-        private void HandleRotateSurvivorLeft()
-        {
-            EmitClickFeedback();
-            SurvivorRotateDeltaRequested?.Invoke(35f);
-        }
-
-        private void HandleRotateSurvivorRight()
-        {
-            EmitClickFeedback();
-            SurvivorRotateDeltaRequested?.Invoke(-35f);
-        }
-
-        private void HandleToggleLoadoutZoom()
-        {
-            EmitClickFeedback();
-            _loadoutModZoomActive = !_loadoutModZoomActive;
-            if (_loadoutZoomToggleBtn != null)
-            {
-                _loadoutZoomToggleBtn.text = _loadoutModZoomActive ? "TOTALE" : "WAFFEN-FOKUS";
-                _loadoutZoomToggleBtn.EnableInClassList("stage-focus-pill-active", _loadoutModZoomActive);
-            }
-            LoadoutModFocusToggled?.Invoke(_loadoutModZoomActive);
         }
 
         private void OnSurvivorStagePointerDown(PointerDownEvent evt)

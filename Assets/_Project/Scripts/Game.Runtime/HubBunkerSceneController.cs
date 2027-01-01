@@ -84,12 +84,7 @@ namespace ZSE.Game.Runtime
             new Vector3(-3.35f, 2.88f, 4.35f),
             44f);
 
-        [Header("4 Dynamic Sub-Focus Camera Poses")]
-        [SerializeField] private CameraPose _loadoutModFocusPose = new CameraPose(
-            new Vector3(0.35f, 1.26f, -1.68f),
-            new Vector3(0.05f, 1.12f, 0.25f),
-            30f);
-
+        [Header("3 Dynamic Sub-Focus Camera Poses")]
         [SerializeField] private CameraPose _bunkerWorkbenchFocusPose = new CameraPose(
             new Vector3(1.98f, 1.66f, -1.30f),
             new Vector3(4.68f, 1.14f, -0.25f),
@@ -120,7 +115,6 @@ namespace ZSE.Game.Runtime
         private float _survivorOrbitYawOffset;
         private float _survivorOrbitTargetYawOffset;
         private BunkerStationType? _bunkerCameraFocus;
-        private bool _loadoutModFocusActive;
         private bool _moddingZoomActive;
         private Light _garageFocusWorkLight;
         private CharacterFacialExpressionController _survivorFacialController;
@@ -375,7 +369,6 @@ namespace ZSE.Game.Runtime
                 _uiController.ContractClaimRequested += HandleContractClaimRequested;
                 _uiController.BunkerStationFocusRequested += HandleBunkerStationFocusRequested;
                 _uiController.SurvivorRotateDeltaRequested += HandleSurvivorRotateDeltaRequested;
-                _uiController.LoadoutModFocusToggled += HandleLoadoutModFocusToggled;
                 _uiController.BunkerStationUpgradeRequested += HandleBunkerStationUpgradeRequested;
                 _uiController.VehicleUnlockRequested += HandleVehicleUnlockRequested;
                 _uiController.CraftRecipeRequested += HandleCraftRecipeRequested;
@@ -532,7 +525,6 @@ namespace ZSE.Game.Runtime
                 _uiController.ContractClaimRequested -= HandleContractClaimRequested;
                 _uiController.BunkerStationFocusRequested -= HandleBunkerStationFocusRequested;
                 _uiController.SurvivorRotateDeltaRequested -= HandleSurvivorRotateDeltaRequested;
-                _uiController.LoadoutModFocusToggled -= HandleLoadoutModFocusToggled;
                 _uiController.BunkerStationUpgradeRequested -= HandleBunkerStationUpgradeRequested;
                 _uiController.VehicleUnlockRequested -= HandleVehicleUnlockRequested;
                 _uiController.CraftRecipeRequested -= HandleCraftRecipeRequested;
@@ -913,7 +905,6 @@ namespace ZSE.Game.Runtime
 
             if (tab != HubBunkerTab.Loadout)
             {
-                _loadoutModFocusActive = false;
                 _survivorOrbitTargetYawOffset = 0f;
             }
 
@@ -948,12 +939,6 @@ namespace ZSE.Game.Runtime
         private void HandleSurvivorRotateDeltaRequested(float deltaYawDegrees)
         {
             _survivorOrbitTargetYawOffset += deltaYawDegrees;
-        }
-
-        private void HandleLoadoutModFocusToggled(bool active)
-        {
-            _loadoutModFocusActive = active;
-            UpdateTargetCameraPose();
         }
 
         private void ResolveDisplayedMissionSelection(
@@ -1842,20 +1827,24 @@ namespace ZSE.Game.Runtime
                     _targetPose = _deployMapTablePose;
                     break;
                 case HubBunkerTab.Loadout:
-                    _targetPose = _loadoutModFocusActive ? _loadoutModFocusPose : _loadoutSurvivorPose;
+                    _targetPose = _loadoutSurvivorPose;
                     break;
                 case HubBunkerTab.Modding:
                     _targetPose = GetModdingWorkbenchPose(_moddingZoomActive);
                     break;
                 case HubBunkerTab.Bunker:
-                    _targetPose = _bunkerCameraFocus switch
+                {
+                    CameraPose baseBunkerPose = _bunkerCameraFocus switch
                     {
                         BunkerStationType.Workbench => _bunkerWorkbenchFocusPose,
                         BunkerStationType.Medbay => _bunkerMedbayFocusPose,
                         BunkerStationType.Garage => _bunkerGarageFocusPose,
                         _ => _bunkerOverviewPose
                     };
+                    // Shift LookTarget left (-cameraRight) so the focused station sits centered in the open right ~66% beside the left Bunker sidebar.
+                    _targetPose = ApplyLeftSidebarFramingOffset(baseBunkerPose, rightBiasRatio: 0.16f);
                     break;
+                }
                 case HubBunkerTab.Crew:
                     _targetPose = _crewQuartersPose;
                     break;
@@ -1875,6 +1864,27 @@ namespace ZSE.Game.Runtime
                     _targetPose = _mainMenuPose;
                     break;
             }
+        }
+
+        private static CameraPose ApplyLeftSidebarFramingOffset(CameraPose pose, float rightBiasRatio)
+        {
+            Vector3 toTarget = pose.LookTarget - pose.Position;
+            float dist = toTarget.magnitude;
+            if (dist < 0.01f || Mathf.Abs(rightBiasRatio) < 0.0001f)
+            {
+                return pose;
+            }
+
+            Vector3 forward = toTarget / dist;
+            Vector3 cameraRight = Vector3.Cross(Vector3.up, forward);
+            if (cameraRight.sqrMagnitude < 0.0001f)
+            {
+                return pose;
+            }
+
+            cameraRight.Normalize();
+            pose.LookTarget -= cameraRight * (dist * rightBiasRatio);
+            return pose;
         }
 
         private void BlendCamera(float dt)

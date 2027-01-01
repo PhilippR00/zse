@@ -286,8 +286,10 @@ namespace ZSE.Tests.PlayMode
             Assert.That(session.Profile.SelectedFirearmWeaponId, Is.EqualTo("gun_shotgun_12g"));
             Assert.That(session.Profile.SelectedAmmoItemId, Is.EqualTo("ammo_12g"));
             Assert.That(rootVisualElement.Q<Label>("hub-loadout-weight-pill"), Is.Not.Null);
-            Assert.That(rootVisualElement.Q<Label>("slot-melee-value").text, Does.Contain("Kampfmesser"));
-            Assert.That(rootVisualElement.Q<Label>("slot-firearm-value").text, Does.Contain("Schrotflinte"));
+            Assert.That(rootVisualElement.Q<Label>("loadout-melee-title").text, Does.Contain("Kampfmesser"));
+            Assert.That(rootVisualElement.Q<Label>("loadout-firearm-title").text, Does.Contain("Schrotflinte"));
+            Assert.That(rootVisualElement.Q("slot-melee-value"), Is.Null);
+            Assert.That(rootVisualElement.Q("slot-firearm-value"), Is.Null);
 
             ScrollView loadoutScroll = rootVisualElement.Q<ScrollView>("loadout-right-scroll");
             Button slot2ModBtn = rootVisualElement.Q<Button>("loadout-slot2-mod-btn");
@@ -304,7 +306,7 @@ namespace ZSE.Tests.PlayMode
             DragStashCardToSlot(FindStashFirearmCardName(session.Profile, "gun_carbine_556"), "loadout-firearm-drop-slot");
             for (int i = 0; i < 3; i++) simulate.FrameUpdate();
             Assert.That(session.Profile.SelectedAmmoItemId, Is.EqualTo("ammo_556"));
-            Assert.That(rootVisualElement.Q<Label>("slot-firearm-value").text, Does.Contain("Karabiner"));
+            Assert.That(rootVisualElement.Q<Label>("loadout-firearm-title").text, Does.Contain("Karabiner"));
         }
 
         [UnityTest]
@@ -460,7 +462,7 @@ namespace ZSE.Tests.PlayMode
             Assert.That(rootVisualElement.Q("stash-capacity-fill"), Is.Null);
             Assert.That(rootVisualElement.Q<ScrollView>("stash-scroll"), Is.Not.Null);
             Assert.That(rootVisualElement.Q("stash-list").childCount, Is.GreaterThan(0));
-            Assert.That(rootVisualElement.Q<Label>("loadout-stash-summary").text, Does.Contain("POSTEN"));
+            Assert.That(rootVisualElement.Q("loadout-stash-summary"), Is.Null, "Redundant #loadout-stash-summary must be removed (#252).");
 
             // Issue #42: Legacy AKTIV buttons and pill strips removed
             Assert.That(rootVisualElement.Q<Button>("toggle-melee-button"), Is.Null);
@@ -517,7 +519,7 @@ namespace ZSE.Tests.PlayMode
             Assert.That(meleeSlot.ClassListContains("loadout-weapon-drop-slot-empty"), Is.True);
             Assert.That(rootVisualElement.Q<Label>("loadout-melee-status-pill").text, Is.EqualTo("LEER"));
             Assert.That(meleeUnequipBtn.ClassListContains("hidden"), Is.True);
-            Assert.That(rootVisualElement.Q<Label>("slot-melee-value").text, Is.EqualTo("Leer"));
+            Assert.That(rootVisualElement.Q<Label>("loadout-melee-title").text, Is.EqualTo("WAFFEN-SLOT 1 LEER"));
             Assert.That(rootVisualElement.Q<Label>("stash-equipped-badge-" + initialMeleeId), Is.Null);
             Assert.That(session.Profile.Stash.GetCount(initialMeleeId), Is.EqualTo(initialMeleeCount));
 
@@ -531,7 +533,7 @@ namespace ZSE.Tests.PlayMode
             Assert.That(lastLoadout.TakeFirearm, Is.False);
             Assert.That(firearmSlot.ClassListContains("loadout-weapon-drop-slot-empty"), Is.True);
             Assert.That(rootVisualElement.Q<Label>("loadout-firearm-status-pill").text, Is.EqualTo("LEER"));
-            Assert.That(rootVisualElement.Q<Label>("slot-firearm-value").text, Is.EqualTo("Leer"));
+            Assert.That(rootVisualElement.Q<Label>("loadout-firearm-title").text, Is.EqualTo("WAFFEN-SLOT 2 LEER"));
             Assert.That(slot2ModBtn.ClassListContains("hidden"), Is.True, "Slot 2 MODDEN → must hide when Slot 2 is empty.");
             Assert.That(session.Profile.Stash.GetCount(initialFirearmId), Is.EqualTo(initialFirearmCount));
 
@@ -560,7 +562,7 @@ namespace ZSE.Tests.PlayMode
             Assert.That(ui.GetSelectedLoadout().TakeMelee, Is.True);
             Assert.That(session.Profile.SelectedSlot1WeaponId, Is.EqualTo("melee_fire_axe"));
             Assert.That(session.Profile.Stash.GetCount("melee_fire_axe"), Is.EqualTo(1));
-            Assert.That(rootVisualElement.Q<Label>("slot-melee-value").text, Does.Contain("Feuerwehraxt"));
+            Assert.That(rootVisualElement.Q<Label>("loadout-melee-title").text, Does.Contain("Feuerwehraxt"));
             Assert.That(rootVisualElement.Q<Label>("stash-equipped-badge-melee_fire_axe"), Is.Not.Null);
             Assert.That(slot1ModBtn.ClassListContains("hidden"), Is.True);
             Assert.That(rootVisualElement.Q<Label>("loadout-fists-auto-badge").ClassListContains("hidden"), Is.True);
@@ -573,7 +575,7 @@ namespace ZSE.Tests.PlayMode
             Assert.That(session.Profile.SelectedAmmoItemId, Is.EqualTo("ammo_12g"));
             Assert.That(session.Profile.Stash.GetCount("gun_shotgun_12g"), Is.EqualTo(1));
             Assert.That(slot2ModBtn.ClassListContains("hidden"), Is.False);
-            Assert.That(rootVisualElement.Q<Label>("slot-firearm-value").text, Does.Contain("Schrotflinte"));
+            Assert.That(rootVisualElement.Q<Label>("loadout-firearm-title").text, Does.Contain("Schrotflinte"));
             Assert.That(rootVisualElement.Q<Label>("stash-equipped-badge-" + session.Profile.GetSelectedInstanceIdInSlot(1)), Is.Not.Null);
 
             // Dragging equipped Firearm out to Stash panel unequips it back to placeholder

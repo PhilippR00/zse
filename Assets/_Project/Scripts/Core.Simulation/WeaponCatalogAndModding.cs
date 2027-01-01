@@ -545,7 +545,7 @@ namespace ZSE.Core.Simulation
             return weaponClass switch
             {
                 WeaponClass.MeleeLight => "Leichte Klingen",
-                WeaponClass.MeleeHeavy => "Schwere Nahkampf",
+                WeaponClass.MeleeHeavy => "Schwere Wucht",
                 WeaponClass.Pistol => "Pistolen",
                 WeaponClass.Smg => "Maschinenpistolen",
                 WeaponClass.Shotgun => "Schrotflinten",
@@ -756,6 +756,86 @@ namespace ZSE.Core.Simulation
             }
 
             return result;
+        }
+
+        public IReadOnlyList<string> GetWeaponDisplayNamesForClass(WeaponClass weaponClass)
+        {
+            if (weaponClass == WeaponClass.None)
+            {
+                return Array.Empty<string>();
+            }
+
+            var names = new List<string>(4);
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < _weapons.Count; i++)
+            {
+                WeaponDefinition weapon = _weapons[i];
+                if (weapon.WeaponClass != weaponClass || string.IsNullOrWhiteSpace(weapon.DisplayName))
+                {
+                    continue;
+                }
+
+                string displayName = weapon.DisplayName.Trim();
+                if (seen.Add(displayName))
+                {
+                    names.Add(displayName);
+                }
+            }
+
+            return names.Count > 0 ? names : Array.Empty<string>();
+        }
+
+        public string FormatWeaponNamesForClass(WeaponClass weaponClass, string separator = ", ")
+        {
+            IReadOnlyList<string> names = GetWeaponDisplayNamesForClass(weaponClass);
+            if (names.Count == 0)
+            {
+                return string.Empty;
+            }
+
+            return string.Join(separator ?? ", ", names);
+        }
+
+        public string FormatWeaponNamesForClasses(IReadOnlyList<WeaponClass> classes, string separator = ", ")
+        {
+            if (classes == null || classes.Count == 0)
+            {
+                return string.Empty;
+            }
+
+            var names = new List<string>(8);
+            var seenClasses = new HashSet<WeaponClass>();
+            var seenNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            for (int c = 0; c < classes.Count; c++)
+            {
+                WeaponClass wc = classes[c];
+                if (wc == WeaponClass.None || !seenClasses.Add(wc))
+                {
+                    continue;
+                }
+
+                for (int i = 0; i < _weapons.Count; i++)
+                {
+                    WeaponDefinition weapon = _weapons[i];
+                    if (weapon.WeaponClass != wc || string.IsNullOrWhiteSpace(weapon.DisplayName))
+                    {
+                        continue;
+                    }
+
+                    string displayName = weapon.DisplayName.Trim();
+                    if (seenNames.Add(displayName))
+                    {
+                        names.Add(displayName);
+                    }
+                }
+            }
+
+            if (names.Count == 0)
+            {
+                return string.Empty;
+            }
+
+            return string.Join(separator ?? ", ", names);
         }
 
         public bool TryGetAttachmentByItemId(string itemId, out WeaponAttachmentDefinition attachment)

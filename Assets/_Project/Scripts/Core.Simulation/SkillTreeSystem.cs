@@ -1947,7 +1947,7 @@ namespace ZSE.Core.Simulation
             wc == WeaponClass.Pistol || wc == WeaponClass.Smg || wc == WeaponClass.Shotgun ||
             wc == WeaponClass.Carbine || wc == WeaponClass.Dmr || wc == WeaponClass.Sniper;
 
-        private static bool TargetsAllMelee(SkillDefinition skill)
+        internal static bool TargetsAllMelee(SkillDefinition skill)
         {
             if (skill.TargetWeaponClasses == null || skill.TargetWeaponClasses.Count == 0)
             {
@@ -1958,7 +1958,7 @@ namespace ZSE.Core.Simulation
                    skill.AppliesToWeaponClass(WeaponClass.MeleeHeavy);
         }
 
-        private static bool TargetsAllFirearms(SkillDefinition skill)
+        internal static bool TargetsAllFirearms(SkillDefinition skill)
         {
             if (skill.TargetWeaponClasses == null || skill.TargetWeaponClasses.Count == 0)
             {
@@ -2839,6 +2839,23 @@ namespace ZSE.Core.Simulation
                 SkillDiscipline.ScavengingAndLogistics => "Plündern & Logistik",
                 _ => discipline.ToString()
             };
+        }
+
+        public static string FormatSkillTargetWeaponsDe(SkillDefinition skill, WeaponCatalogConfig weaponCatalog)
+        {
+            if (skill == null || skill.TargetWeaponClasses == null || skill.TargetWeaponClasses.Count == 0)
+            {
+                return string.Empty;
+            }
+
+            if (PlayerProgressionModifiers.TargetsAllMelee(skill) ||
+                PlayerProgressionModifiers.TargetsAllFirearms(skill))
+            {
+                return string.Empty;
+            }
+
+            WeaponCatalogConfig effectiveCatalog = weaponCatalog ?? WeaponCatalogConfig.Default();
+            return effectiveCatalog.FormatWeaponNamesForClasses(skill.TargetWeaponClasses);
         }
 
         public static int GetSpentPointsInDiscipline(

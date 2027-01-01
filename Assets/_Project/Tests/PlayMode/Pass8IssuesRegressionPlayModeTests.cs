@@ -163,9 +163,14 @@ namespace ZSE.Tests.PlayMode
             Assert.That(slot2ModBtn, Is.Not.Null);
             Assert.That(slot2ModBtn.ClassListContains("hidden"), Is.True,
                 "Slot 2 MODDEN → button must hide when no firearm is equipped (Issue #1).");
-            Label slotFirearmVal = hubUi.Root.Q<Label>("slot-firearm-value");
-            Assert.That(slotFirearmVal != null && slotFirearmVal.text.Contains("Leer"), Is.True,
-                "Firearm paper-doll slot must show 'Leer' after selling the only firearm (Issue #1).");
+            Assert.That(hubUi.Root.Q("slot-firearm-value"), Is.Null,
+                "Legacy paperdoll #slot-firearm-value must be removed (#251).");
+            Label slot2StatusPill = hubUi.Root.Q<Label>("loadout-firearm-status-pill");
+            Assert.That(slot2StatusPill != null && slot2StatusPill.text == "LEER", Is.True,
+                "Slot 2 status pill must show 'LEER' after selling the only firearm (Issue #1).");
+            Label slot2Title = hubUi.Root.Q<Label>("loadout-firearm-title");
+            Assert.That(slot2Title != null && slot2Title.text.Contains("LEER"), Is.True,
+                "Slot 2 title must show 'WAFFEN-SLOT 2 LEER' after selling the only firearm (Issue #1).");
 
             ClickButton(hubUi.Root.Q<Button>("tab-modding"));
             yield return null;

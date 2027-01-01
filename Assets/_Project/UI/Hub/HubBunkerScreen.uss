@@ -14,12 +14,12 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 .flex-spacer { flex-grow: 1; }
 
 .glass-panel {
-    background-color: var(--zse-glass-panel);
+    background-color: var(--zse-glass-panel-calm);
     border-width: 1px;
-    border-top-color: var(--zse-border-default);
-    border-right-color: var(--zse-border-subtle);
-    border-bottom-color: var(--zse-border-subtle);
-    border-left-color: var(--zse-border-subtle);
+    border-top-color: var(--zse-glass-edge-top);
+    border-right-color: var(--zse-border-subtle-soft);
+    border-bottom-color: var(--zse-border-subtle-soft);
+    border-left-color: var(--zse-border-subtle-soft);
     border-radius: var(--zse-radius-md);
     padding: 14px var(--zse-space-md);
 }
@@ -31,7 +31,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     padding-bottom: 10px;
     margin-bottom: 12px;
     border-bottom-width: 1px;
-    border-bottom-color: var(--zse-hairline);
+    border-bottom-color: var(--zse-divider-soft);
     flex-shrink: 0;
     min-height: 36px;
 }
@@ -49,33 +49,26 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     margin-right: 8px;
 }
 
-.panel-eyebrow {
-    color: var(--zse-amber);
-    font-size: 11px;
-    -unity-font-style: bold;
-    letter-spacing: 1.5px;
-}
-
 .panel-heading {
     color: var(--zse-text-primary);
-    font-size: 20px;
+    font-size: 19px;
     -unity-font-style: bold;
-    letter-spacing: 1.2px;
-    margin-top: 1px;
+    letter-spacing: 1px;
+    margin-top: 0;
 }
 
 .section-eyebrow {
-    color: var(--zse-amber);
+    color: var(--zse-text-secondary);
     font-size: 11px;
     -unity-font-style: bold;
-    letter-spacing: 1.4px;
+    letter-spacing: 1.1px;
 }
 
 .micro-label {
     color: var(--zse-text-muted);
-    font-size: 10px;
+    font-size: 11px;
     -unity-font-style: bold;
-    letter-spacing: 1.2px;
+    letter-spacing: 0.9px;
 }
 
 .header-pill-group {
@@ -87,20 +80,20 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 .micro-pill {
     padding: 4px 10px;
     margin-right: 8px;
-    background-color: var(--zse-card-bg);
+    background-color: var(--zse-surface-subtle);
     border-width: 1px 1px 1px 2px;
-    border-top-color: var(--zse-hairline);
-    border-right-color: var(--zse-hairline);
-    border-bottom-color: var(--zse-hairline);
+    border-top-color: var(--zse-border-subtle-soft);
+    border-right-color: var(--zse-border-subtle-soft);
+    border-bottom-color: var(--zse-border-subtle-soft);
     border-left-color: var(--zse-plaster);
     border-radius: var(--zse-radius-sm);
     color: var(--zse-text-secondary);
     font-size: 11px;
     -unity-font-style: bold;
-    letter-spacing: 0.9px;
+    letter-spacing: 0.7px;
     flex-shrink: 0;
     -unity-text-align: middle-center;
-    min-height: 22px;
+    min-height: 24px;
 }
 
 .micro-pill-amber {
@@ -125,12 +118,12 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     margin-right: 6px;
     border-radius: var(--zse-radius-sm);
     border-width: 1px;
-    font-size: 10px;
+    font-size: 11px;
     -unity-font-style: bold;
-    letter-spacing: 1px;
+    letter-spacing: 0.8px;
     flex-shrink: 0;
     -unity-text-align: middle-center;
-    min-height: 20px;
+    min-height: 22px;
 }
 
 .status-pill-last { margin-right: 0; }
@@ -308,7 +301,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .stamp-sub {
     color: var(--zse-text-secondary);
-    font-size: 10px;
+    font-size: 11px;
     letter-spacing: 1px;
     margin-top: 2px;
 }
@@ -323,16 +316,16 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 }
 
 .hub-top-bar {
-    height: 66px;
+    height: 60px;
     flex-shrink: 0;
     flex-direction: row;
     justify-content: space-between;
     align-items: center;
-    padding-left: 12px;
-    padding-right: 12px;
+    padding-left: 10px;
+    padding-right: 10px;
     background-color: var(--zse-bar-bg);
     border-bottom-width: 1px;
-    border-bottom-color: var(--zse-hairline-strong);
+    border-bottom-color: var(--zse-divider-soft);
 }
 
 .topbar-identity {
@@ -342,8 +335,8 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 }
 
 .hub-emblem {
-    width: 38px;
-    height: 38px;
+    width: 34px;
+    height: 34px;
     margin-right: 8px;
     background-color: transparent;
     border-width: 0;
@@ -363,23 +356,23 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 .topbar-profile-copy {
     flex-direction: column;
     margin-right: 8px;
-    max-width: 178px;
+    max-width: 152px;
 }
 
 .topbar-profile-name {
     color: var(--zse-text-primary);
     font-size: 13px;
     -unity-font-style: bold;
-    letter-spacing: 0.8px;
+    letter-spacing: 0.7px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
 .topbar-profile-sub {
-    color: var(--zse-text-muted);
-    font-size: 9px;
-    letter-spacing: 0.8px;
+    color: var(--zse-text-secondary);
+    font-size: 11px;
+    letter-spacing: 0.4px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -395,8 +388,8 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     flex-direction: row;
     align-items: stretch;
     height: 100%;
-    margin-left: 6px;
-    margin-right: 6px;
+    margin-left: 4px;
+    margin-right: 4px;
     flex-shrink: 0;
 }
 
@@ -415,16 +408,16 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .nav-tab {
     height: 100%;
-    padding-left: 9px;
-    padding-right: 9px;
+    padding-left: 12px;
+    padding-right: 12px;
     margin: 0 1px 0 0;
     background-color: transparent;
     color: var(--zse-text-secondary);
-    font-size: 11px;
+    font-size: 12px;
     -unity-font-style: bold;
-    letter-spacing: 0.85px;
+    letter-spacing: 0.75px;
     white-space: nowrap;
-    border-width: 0 0 3px;
+    border-width: 0 0 2px;
     border-bottom-color: transparent;
     border-radius: 0;
     transition-property: background-color, color, border-bottom-color;
@@ -435,8 +428,9 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 .nav-tab-last { margin-right: 0; }
 
 .nav-tab:hover {
-    background-color: var(--zse-surface-card-alt);
+    background-color: var(--zse-amber-glow-soft);
     color: var(--zse-text-primary);
+    border-bottom-color: var(--zse-border-amber-soft);
 }
 
 .nav-tab-active {
@@ -448,6 +442,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 .nav-tab-active:hover {
     background-color: var(--zse-amber-wash);
     color: var(--zse-amber-hover);
+    border-bottom-color: var(--zse-amber-hover);
 }
 
 .topbar-resources {
@@ -474,17 +469,17 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 .infection-pill:hover { background-color: var(--zse-red-hover); }
 
 .resource-badge {
-    padding: 5px 8px;
-    margin-right: 4px;
-    background-color: var(--zse-card-bg);
+    padding: 5px 9px;
+    margin-right: 6px;
+    background-color: var(--zse-card-bg-calm);
     color: var(--zse-text-primary);
     font-size: 11px;
     -unity-font-style: bold;
     letter-spacing: 0.6px;
-    border-width: 1px 1px 1px 3px;
-    border-top-color: var(--zse-hairline);
-    border-right-color: var(--zse-hairline);
-    border-bottom-color: var(--zse-hairline);
+    border-width: 1px 1px 1px 2px;
+    border-top-color: var(--zse-border-subtle-soft);
+    border-right-color: var(--zse-border-subtle-soft);
+    border-bottom-color: var(--zse-border-subtle-soft);
     border-radius: var(--zse-radius-sm);
 }
 
@@ -494,8 +489,6 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 }
 
 .resource-xp { border-left-color: var(--zse-moss-bright); }
-
-.resource-raids { border-left-color: var(--zse-plaster); }
 
 .resource-badge-last { margin-right: 0; }
 
@@ -522,16 +515,16 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 }
 
 .hub-bottom-bar {
-    height: 46px;
+    height: 34px;
     flex-shrink: 0;
     flex-direction: row;
     justify-content: space-between;
     align-items: center;
-    padding-left: 18px;
-    padding-right: 18px;
+    padding-left: 16px;
+    padding-right: 16px;
     background-color: var(--zse-bar-bg);
     border-top-width: 1px;
-    border-top-color: var(--zse-hairline-strong);
+    border-top-color: var(--zse-divider-soft);
 }
 
 .footer-left {
@@ -540,25 +533,25 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 }
 
 .footer-status-dot {
-    width: 8px;
-    height: 8px;
-    margin-right: 10px;
+    width: 7px;
+    height: 7px;
+    margin-right: 8px;
     background-color: var(--zse-amber);
     border-radius: 4px;
 }
 
 .footer-deploy-text {
     color: var(--zse-text-primary);
-    font-size: 12px;
+    font-size: 11px;
     -unity-font-style: bold;
-    letter-spacing: 1.1px;
+    letter-spacing: 1px;
 }
 
 .footer-save-text {
     color: var(--zse-moss-bright);
     font-size: 11px;
     -unity-font-style: bold;
-    letter-spacing: 1px;
+    letter-spacing: 0.8px;
 }
 
 .footer-save-warn { color: var(--zse-red-soft); }
@@ -611,7 +604,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .legend-text {
     color: var(--zse-text-secondary);
-    font-size: 10px;
+    font-size: 11px;
     -unity-font-style: bold;
     letter-spacing: 0.8px;
 }
@@ -620,22 +613,22 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     flex-grow: 1;
     flex-basis: 0;
     margin-right: 8px;
-    background-color: var(--zse-card-bg);
+    background-color: var(--zse-surface-subtle);
     padding: 8px 10px;
     border-radius: var(--zse-radius-sm);
     border-left-width: 2px;
-    border-left-color: var(--zse-hairline-strong);
+    border-left-color: var(--zse-border-subtle);
 }
 
 .intel-cell-right { margin-right: 0; }
 
 .intel-wide-cell {
-    background-color: var(--zse-card-bg);
+    background-color: var(--zse-surface-subtle);
     padding: 8px 10px;
     margin-bottom: 8px;
     border-radius: var(--zse-radius-sm);
     border-left-width: 2px;
-    border-left-color: var(--zse-hairline-strong);
+    border-left-color: var(--zse-border-subtle);
 }
 
 .intel-wide-cell-escalated {
@@ -676,8 +669,8 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 }
 
 .mini-ghost-btn {
-    height: 24px;
-    font-size: 10px;
+    height: 26px;
+    font-size: 11px;
     padding-left: 8px;
     padding-right: 8px;
 }
@@ -775,15 +768,18 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 }
 
 .gear-stats-bar {
+    align-self: center;
+    width: 100%;
+    max-width: 540px;
     flex-direction: row;
-    background-color: var(--zse-surface-glass);
+    background-color: var(--zse-glass-panel-calm);
     border-width: 1px;
-    border-top-color: var(--zse-hairline-strong);
-    border-right-color: var(--zse-hairline);
-    border-bottom-color: var(--zse-hairline);
-    border-left-color: var(--zse-hairline);
-    border-radius: var(--zse-radius-sm);
-    padding: 8px 10px;
+    border-top-color: var(--zse-glass-edge-top);
+    border-right-color: var(--zse-border-subtle-soft);
+    border-bottom-color: var(--zse-border-subtle-soft);
+    border-left-color: var(--zse-border-subtle-soft);
+    border-radius: var(--zse-radius-md);
+    padding: 8px 14px;
 }
 
 .gear-stat-chip {
@@ -791,16 +787,16 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     flex-basis: 0;
     align-items: center;
     border-right-width: 1px;
-    border-right-color: var(--zse-hairline);
+    border-right-color: var(--zse-divider-soft);
 }
 
 .gear-stat-chip-last { border-right-width: 0; }
 
 .gear-stat-caption {
     color: var(--zse-text-muted);
-    font-size: 9px;
+    font-size: 11px;
     -unity-font-style: bold;
-    letter-spacing: 0.8px;
+    letter-spacing: 0.6px;
 }
 
 .gear-stat-value {
@@ -994,12 +990,11 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 }
 
 .hub-loadout-weight-card {
-    background-color: var(--zse-overlay-88);
-    border-width: 1px;
-    border-color: var(--zse-border-subtle);
+    background-color: var(--zse-surface-subtle);
+    border-width: 0;
     border-radius: var(--zse-radius-md);
-    padding: 6px 8px;
-    margin-bottom: 6px;
+    padding: 8px 10px;
+    margin-bottom: 8px;
 }
 
 .hub-weight-header-row {
@@ -1022,7 +1017,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     border-color: var(--zse-border-moss);
     border-radius: var(--zse-radius-xs);
     color: var(--zse-moss-pale);
-    font-size: 9px;
+    font-size: 11px;
     -unity-font-style: bold;
     letter-spacing: 0.4px;
 }
@@ -1078,7 +1073,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .hub-weight-threshold-label {
     color: var(--zse-text-muted);
-    font-size: 9px;
+    font-size: 11px;
     letter-spacing: 0.2px;
 }
 
@@ -1088,17 +1083,16 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .hub-weight-impact-label {
     color: var(--zse-text-secondary);
-    font-size: 9px;
+    font-size: 11px;
     white-space: normal;
 }
 
 .hub-loadout-list-card {
-    background-color: var(--zse-overlay-88);
-    border-width: 1px;
-    border-color: var(--zse-border-subtle);
+    background-color: var(--zse-surface-subtle);
+    border-width: 0;
     border-radius: var(--zse-radius-md);
-    padding: 5px 8px;
-    margin-bottom: 6px;
+    padding: 7px 10px;
+    margin-bottom: 8px;
 }
 
 .hub-loadout-list-card-secure {
@@ -1116,11 +1110,11 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 .hub-loadout-list {
     flex-direction: column;
     min-height: 44px;
-    background-color: var(--zse-shadow-deep);
+    background-color: var(--zse-bg-backdrop-soft);
     border-width: 1px;
-    border-color: var(--zse-line-24);
+    border-color: var(--zse-divider-soft);
     border-radius: var(--zse-radius-sm);
-    padding: 3px;
+    padding: 4px;
 }
 
 .hub-secure-list {
@@ -1131,7 +1125,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .hub-list-micro-hint {
     color: var(--zse-text-secondary);
-    font-size: 9px;
+    font-size: 11px;
     -unity-text-align: middle-left;
     white-space: normal;
 }
@@ -1181,11 +1175,10 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     flex-basis: 0;
     min-width: 0;
     flex-shrink: 0;
-    background-color: var(--zse-surface-card);
-    border-width: 1px;
-    border-color: var(--zse-hairline);
-    border-radius: 3px;
-    padding: 3px 4px;
+    background-color: var(--zse-surface-subtle);
+    border-width: 0;
+    border-radius: var(--zse-radius-xs);
+    padding: 5px 4px;
     margin-right: 4px;
     align-items: center;
 }
@@ -1194,15 +1187,17 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .mod-stat-caption {
     color: var(--zse-text-muted);
-    font-size: 9px;
-    letter-spacing: 0.4px;
+    font-size: 11px;
+    letter-spacing: 0.2px;
+    white-space: normal;
+    -unity-text-align: middle-center;
 }
 
 .mod-stat-val {
     color: var(--zse-text-primary);
-    font-size: 11px;
+    font-size: 12px;
     -unity-font-style: bold;
-    margin-top: 1px;
+    margin-top: 2px;
 }
 
 .mod-stat-val-optic {
@@ -1257,7 +1252,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     padding-left: 10px;
     padding-right: 10px;
     margin-right: 6px;
-    font-size: 10px;
+    font-size: 11px;
     letter-spacing: 1px;
     background-color: var(--zse-glass-light);
     border-color: var(--zse-hairline-strong);
@@ -1335,12 +1330,12 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 .tab-alert-dot-moss { background-color: var(--zse-moss-bright); }
 
 .cross-link-btn {
-    height: 24px;
+    height: 26px;
     padding: 0 var(--zse-space-2);
     flex-shrink: 0;
-    font-size: var(--zse-font-xs);
+    font-size: 11px;
     -unity-font-style: bold;
-    letter-spacing: 0.8px;
+    letter-spacing: 0.6px;
     color: var(--zse-amber);
     background-color: var(--zse-amber-08);
     border-width: 1px;
@@ -1367,13 +1362,13 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 }
 
 .blocker-action-btn {
-    height: 26px;
+    height: 28px;
     padding: 0 10px;
     margin-left: var(--zse-space-2);
     flex-shrink: 0;
-    font-size: var(--zse-font-xs);
+    font-size: 11px;
     -unity-font-style: bold;
-    letter-spacing: 0.9px;
+    letter-spacing: 0.7px;
     color: var(--zse-text-primary);
     background-color: var(--zse-red-surface);
     border-width: 1px;
@@ -1407,14 +1402,14 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 }
 
 .filter-chip {
-    height: 24px;
+    height: 26px;
     padding: 0 var(--zse-space-2);
     margin-right: var(--zse-space-1);
     margin-bottom: 3px;
     flex-shrink: 0;
-    font-size: var(--zse-font-xs);
+    font-size: 11px;
     -unity-font-style: bold;
-    letter-spacing: 0.7px;
+    letter-spacing: 0.5px;
     color: var(--zse-text-secondary);
     background-color: var(--zse-surface-card-alt);
     border-width: 1px;
@@ -1447,7 +1442,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     padding: 1px 5px;
     margin-left: var(--zse-space-1);
     flex-shrink: 0;
-    font-size: 9px;
+    font-size: 11px;
     -unity-font-style: bold;
     letter-spacing: 0.6px;
     color: var(--zse-text-secondary);
@@ -1488,12 +1483,12 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 .main-menu-panel {
     width: 468px;
     flex-shrink: 0;
-    background-color: var(--zse-surface-glass);
+    background-color: var(--zse-glass-panel-calm);
     border-width: 1px;
-    border-top-color: var(--zse-hairline-strong);
-    border-right-color: var(--zse-hairline);
-    border-bottom-color: var(--zse-hairline);
-    border-left-color: var(--zse-hairline);
+    border-top-color: var(--zse-glass-edge-top);
+    border-right-color: var(--zse-border-subtle-soft);
+    border-bottom-color: var(--zse-border-subtle-soft);
+    border-left-color: var(--zse-border-subtle-soft);
     border-radius: var(--zse-radius-md);
     padding: 22px 24px 20px;
     flex-direction: column;
@@ -1548,19 +1543,11 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     flex-shrink: 1;
 }
 
-.menu-eyebrow {
-    color: var(--zse-amber);
-    font-size: 11px;
-    -unity-font-style: bold;
-    letter-spacing: 2.2px;
-    -unity-text-align: middle-center;
-}
-
 .menu-subtitle {
     color: var(--zse-text-secondary);
-    font-size: 10px;
-    letter-spacing: 1.6px;
-    margin-top: 3px;
+    font-size: 11px;
+    letter-spacing: 1.4px;
+    margin-top: 2px;
     white-space: normal;
     -unity-text-align: middle-center;
 }
@@ -1641,20 +1628,20 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 }
 
 .profile-select-btn {
-    height: 26px;
+    height: 28px;
     padding-left: 10px;
     padding-right: 10px;
     margin-right: 6px;
-    font-size: 10px;
+    font-size: 11px;
 }
 
 .profile-delete-btn {
-    height: 26px;
+    height: 28px;
     padding-left: 9px;
     padding-right: 9px;
     background-color: var(--zse-red-wash);
     color: var(--zse-red-soft);
-    font-size: 10px;
+    font-size: 11px;
     -unity-font-style: bold;
     letter-spacing: 0.8px;
     border-width: 1px;
@@ -1690,9 +1677,9 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 }
 
 .profile-create-box {
-    background-color: var(--zse-overlay-75);
+    background-color: var(--zse-surface-subtle);
     border-width: 1px;
-    border-color: var(--zse-hairline);
+    border-color: var(--zse-divider-soft);
     border-radius: var(--zse-radius-sm);
     padding: 10px 12px;
     margin-bottom: 16px;
@@ -1721,6 +1708,10 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     border-width: 1px;
     border-color: var(--zse-hairline-strong);
     border-radius: var(--zse-radius-sm);
+    --unity-cursor-color: var(--zse-amber);
+    --unity-selection-color: var(--zse-amber-selection);
+    transition-property: border-top-color, border-right-color, border-bottom-color, border-left-color;
+    transition-duration: 120ms;
 }
 
 .profile-input:focus .unity-text-field__input { border-color: var(--zse-amber); }
@@ -1794,9 +1785,9 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 .menu-version-badge {
     align-self: flex-start;
     padding: 3px var(--zse-space-2);
-    font-size: var(--zse-font-xs);
+    font-size: 11px;
     -unity-font-style: bold;
-    letter-spacing: 1px;
+    letter-spacing: 0.8px;
     color: var(--zse-text-muted);
     background-color: var(--zse-overlay-60);
     border-width: 1px;
@@ -1899,7 +1890,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     position: absolute;
     background-color: var(--zse-overlay-75);
     color: var(--zse-text-secondary);
-    font-size: 10px;
+    font-size: 11px;
     -unity-font-style: bold;
     letter-spacing: 1px;
     padding: 3px 8px;
@@ -1968,7 +1959,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .homebase-tag-text {
     color: var(--zse-moss-pale);
-    font-size: 10px;
+    font-size: 11px;
     -unity-font-style: bold;
     letter-spacing: 1px;
 }
@@ -2029,8 +2020,8 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     border-bottom-color: var(--zse-hairline-strong);
     border-left-color: var(--zse-amber);
     border-radius: var(--zse-radius-sm);
-    padding: 4px 8px;
-    min-width: 126px;
+    padding: 5px 10px;
+    min-width: 164px;
 }
 
 .sector-pin-playable .sector-pin-card { border-left-color: var(--zse-amber); }
@@ -2050,22 +2041,27 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     flex-direction: row;
     justify-content: space-between;
     align-items: center;
+    flex-wrap: nowrap;
 }
 
 .sector-pin-num {
     color: var(--zse-amber);
-    font-size: 10px;
+    font-size: 11px;
     -unity-font-style: bold;
-    letter-spacing: 0.8px;
-    margin-right: 6px;
+    letter-spacing: 0.6px;
+    margin-right: 8px;
+    white-space: nowrap;
+    flex-shrink: 0;
 }
 
 .sector-pin-badge {
-    font-size: 9px;
+    font-size: 11px;
     -unity-font-style: bold;
-    letter-spacing: 0.6px;
-    padding: 1px 4px;
+    letter-spacing: 0.4px;
+    padding: 1px 5px;
     border-radius: 2px;
+    white-space: nowrap;
+    flex-shrink: 0;
 }
 
 .pin-badge-foot {
@@ -2080,9 +2076,10 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .sector-pin-name {
     color: var(--zse-text-primary);
-    font-size: 11px;
+    font-size: 12px;
     -unity-font-style: bold;
     margin-top: 2px;
+    white-space: nowrap;
 }
 
 .sector-pin-contract-dot {
@@ -2093,7 +2090,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     border-color: var(--zse-amber);
     border-radius: 2px;
     color: var(--zse-amber-highlight);
-    font-size: 9px;
+    font-size: 11px;
     -unity-font-style: bold;
     letter-spacing: 0.4px;
     flex-shrink: 0;
@@ -2148,7 +2145,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     border-width: 1px;
     border-color: var(--zse-border-amber-soft);
     color: var(--zse-amber-highlight);
-    font-size: 9px;
+    font-size: 11px;
     -unity-font-style: bold;
 }
 
@@ -2170,7 +2167,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .map-strip-item {
     color: var(--zse-text-secondary);
-    font-size: 10px;
+    font-size: 11px;
     -unity-font-style: bold;
     letter-spacing: 0.9px;
 }
@@ -2181,33 +2178,29 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     padding-bottom: 10px;
     margin-bottom: 10px;
     border-bottom-width: 1px;
-    border-bottom-color: var(--zse-hairline);
+    border-bottom-color: var(--zse-divider-soft);
     flex-shrink: 0;
-}
-
-.dossier-eyebrow-row {
-    flex-direction: row;
-    justify-content: space-between;
-    align-items: center;
 }
 
 .dossier-pill-row {
     flex-direction: row;
     align-items: center;
+    margin-top: 6px;
 }
 
 .dossier-title {
     color: var(--zse-text-primary);
-    font-size: 26px;
+    font-size: 22px;
     -unity-font-style: bold;
-    letter-spacing: 1px;
-    margin-top: 4px;
+    letter-spacing: 0.6px;
+    margin-top: 0;
+    white-space: normal;
 }
 
 .dossier-subtitle {
     color: var(--zse-text-secondary);
     font-size: 12px;
-    margin-top: 2px;
+    margin-top: 6px;
 }
 
 .dossier-description {
@@ -2218,9 +2211,8 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 }
 
 .dossier-risk-box {
-    background-color: var(--zse-card-bg);
-    border-width: 1px;
-    border-color: var(--zse-hairline);
+    background-color: var(--zse-surface-subtle);
+    border-width: 0;
     border-radius: var(--zse-radius-sm);
     padding: 8px 12px 10px;
     margin-bottom: 10px;
@@ -2273,20 +2265,16 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     flex-direction: row;
     justify-content: space-between;
     align-items: center;
-    background-color: var(--zse-overlay-75);
-    border-width: 1px;
-    border-color: var(--zse-hairline);
+    background-color: var(--zse-surface-subtle);
+    border-width: 0;
     border-radius: var(--zse-radius-sm);
     padding: 8px 10px 8px 12px;
     margin-bottom: 8px;
 }
 
 .dossier-loadout-box {
-    background-color: var(--zse-overlay-75);
-    border-width: 1px 1px 1px 3px;
-    border-top-color: var(--zse-hairline);
-    border-right-color: var(--zse-hairline);
-    border-bottom-color: var(--zse-hairline);
+    background-color: var(--zse-surface-subtle);
+    border-width: 0 0 0 3px;
     border-left-color: var(--zse-amber);
     border-radius: var(--zse-radius-sm);
     padding: 8px 10px 8px 12px;
@@ -2427,18 +2415,20 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .filter-pill {
     flex-grow: 1;
-    height: 28px;
+    height: 30px;
     margin: 0 5px 0 0;
-    padding-left: 4px;
-    padding-right: 4px;
-    background-color: var(--zse-overlay-75);
+    padding-left: 5px;
+    padding-right: 5px;
+    background-color: var(--zse-surface-subtle);
     color: var(--zse-text-secondary);
-    font-size: 10px;
+    font-size: 11px;
     -unity-font-style: bold;
-    letter-spacing: 0.8px;
+    letter-spacing: 0.5px;
     border-width: 1px;
-    border-color: var(--zse-hairline);
+    border-color: var(--zse-divider-soft);
     border-radius: var(--zse-radius-sm);
+    transition-property: background-color, border-top-color, border-right-color, border-bottom-color, border-left-color, color;
+    transition-duration: 120ms;
 }
 
 .filter-pill-last { margin-right: 0; }
@@ -2469,15 +2459,24 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 .stash-item-card {
     flex-direction: row;
     align-items: center;
-    background-color: var(--zse-card-bg);
+    background-color: var(--zse-card-bg-calm);
     border-width: 1px 1px 1px 3px;
-    border-top-color: var(--zse-hairline);
-    border-right-color: var(--zse-hairline);
-    border-bottom-color: var(--zse-hairline);
+    border-top-color: var(--zse-divider-soft);
+    border-right-color: var(--zse-divider-soft);
+    border-bottom-color: var(--zse-divider-soft);
     border-left-color: var(--zse-plaster);
     border-radius: var(--zse-radius-sm);
-    padding: 7px 12px 7px 8px;
+    padding: 8px 12px 8px 8px;
     margin-bottom: 7px;
+    transition-property: background-color, border-top-color, border-right-color, border-bottom-color;
+    transition-duration: 120ms;
+}
+
+.stash-item-card:hover {
+    background-color: var(--zse-card-hover-calm);
+    border-top-color: var(--zse-border-subtle);
+    border-right-color: var(--zse-border-subtle);
+    border-bottom-color: var(--zse-border-subtle);
 }
 
 .stash-cat-weapon { border-left-color: var(--zse-amber); }
@@ -2506,7 +2505,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .stash-item-icon-fallback {
     color: var(--zse-text-muted);
-    font-size: 10px;
+    font-size: 11px;
     -unity-font-style: bold;
 }
 
@@ -2537,7 +2536,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     border-color: var(--zse-moss-border);
     border-radius: var(--zse-radius-sm);
     color: var(--zse-moss-pale);
-    font-size: 8px;
+    font-size: 11px;
     -unity-font-style: bold;
     letter-spacing: 0.6px;
 }
@@ -2568,14 +2567,8 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 .paperdoll-arena {
     flex-grow: 1;
     flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-}
-
-.paperdoll-rail {
-    width: 132px;
-    flex-shrink: 0;
-    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
 }
 
 .paperdoll-open-window {
@@ -2583,56 +2576,6 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     align-self: stretch;
     height: 100%;
     background-color: transparent;
-}
-
-.paperdoll-slot {
-    background-color: var(--zse-overlay-75);
-    border-width: 1px 1px 1px 2px;
-    border-top-color: var(--zse-hairline);
-    border-right-color: var(--zse-hairline);
-    border-bottom-color: var(--zse-hairline);
-    border-left-color: var(--zse-plaster);
-    border-radius: var(--zse-radius-sm);
-    padding: 7px 9px;
-    margin-bottom: 12px;
-    overflow: hidden;
-}
-
-.paperdoll-slot-active { border-left-color: var(--zse-amber); }
-
-.paperdoll-slot-inactive {
-    opacity: 0.62;
-    border-left-color: var(--zse-hairline);
-}
-
-.paperdoll-slot-last { margin-bottom: 0; }
-
-.slot-header-with-icon {
-    flex-direction: row;
-    align-items: center;
-}
-
-.slot-mini-icon {
-    width: 18px;
-    height: 18px;
-    margin-right: 5px;
-    background-size: contain;
-    background-repeat: no-repeat;
-    background-position: center;
-}
-
-.slot-caption {
-    color: var(--zse-text-muted);
-    font-size: 9px;
-    -unity-font-style: bold;
-    letter-spacing: 0.9px;
-}
-
-.slot-value {
-    color: var(--zse-text-primary);
-    font-size: 12px;
-    -unity-font-style: bold;
-    margin-top: 3px;
 }
 
 .loadout-controls-stack {
@@ -2673,16 +2616,18 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 .hub-loadout-row {
     flex-direction: row;
     align-items: center;
-    min-height: 36px;
-    background-color: var(--zse-surface-card);
+    min-height: 40px;
+    background-color: var(--zse-card-bg-calm);
     border-width: 1px 1px 1px 3px;
-    border-top-color: var(--zse-line-24);
-    border-right-color: var(--zse-line-24);
-    border-bottom-color: var(--zse-line-24);
+    border-top-color: var(--zse-divider-soft);
+    border-right-color: var(--zse-divider-soft);
+    border-bottom-color: var(--zse-divider-soft);
     border-left-color: var(--zse-plaster);
     border-radius: var(--zse-radius-xs);
-    padding: 3px 6px;
-    margin-bottom: 3px;
+    padding: 4px 8px;
+    margin-bottom: 4px;
+    transition-property: background-color, border-top-color, border-right-color, border-bottom-color;
+    transition-duration: 120ms;
 }
 
 .hub-loadout-row-last { margin-bottom: 0; }
@@ -2743,7 +2688,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .hub-loadout-row-name {
     color: var(--zse-text-primary);
-    font-size: 11px;
+    font-size: 12px;
     -unity-font-style: bold;
     margin-right: 5px;
     overflow: hidden;
@@ -2764,13 +2709,13 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     border-color: var(--zse-border-moss-soft);
     border-radius: var(--zse-radius-xs);
     color: var(--zse-moss-pale);
-    font-size: 8px;
+    font-size: 11px;
     -unity-font-style: bold;
 }
 
 .hub-loadout-row-meta {
     color: var(--zse-text-secondary);
-    font-size: 9px;
+    font-size: 11px;
     margin-top: 1px;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -2791,7 +2736,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     border-color: var(--zse-line-24);
     border-radius: var(--zse-radius-xs);
     color: var(--zse-amber-highlight);
-    font-size: 10px;
+    font-size: 11px;
     -unity-font-style: bold;
 }
 
@@ -2803,19 +2748,19 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .hub-loadout-row-weight {
     color: var(--zse-text-primary);
-    font-size: 10px;
+    font-size: 11px;
     -unity-font-style: bold;
 }
 
 .hub-loadout-row-credits {
     color: var(--zse-amber);
-    font-size: 9px;
+    font-size: 11px;
 }
 
 .hub-loadout-empty-row {
     padding: 10px 8px;
     color: var(--zse-text-muted);
-    font-size: 10px;
+    font-size: 11px;
     -unity-text-align: middle-center;
     white-space: normal;
 }
@@ -2837,7 +2782,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .hub-secure-empty-slot-label {
     color: var(--zse-text-muted);
-    font-size: 9px;
+    font-size: 11px;
     letter-spacing: 0.4px;
 }
 
@@ -2879,7 +2824,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 }
 
 .loadout-weapon-drop-slot .control-sub {
-    font-size: 10px;
+    font-size: 11px;
     margin-top: 0;
     padding: 0;
 }
@@ -2923,7 +2868,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .loadout-slot-caption {
     color: var(--zse-text-muted);
-    font-size: 8px;
+    font-size: 11px;
     -unity-font-style: bold;
     letter-spacing: 0.9px;
     margin: 0;
@@ -2942,7 +2887,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 }
 
 .loadout-slot-status-pill {
-    font-size: 9px;
+    font-size: 11px;
     padding: 3px 7px;
     margin-right: 0;
     flex-shrink: 0;
@@ -2950,7 +2895,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .loadout-slot-unequip-btn {
     width: 24px;
-    height: 24px;
+    height: 26px;
     min-width: 24px;
     padding: 0;
     margin-left: 6px;
@@ -3080,7 +3025,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .mod-slot-icon-fallback {
     color: var(--zse-text-secondary);
-    font-size: 7px;
+    font-size: 11px;
     -unity-font-style: bold;
     -unity-text-align: middle-center;
 }
@@ -3093,21 +3038,21 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .mod-slot-title {
     color: var(--zse-text-secondary);
-    font-size: 8px;
+    font-size: 11px;
     -unity-font-style: bold;
     letter-spacing: 0.5px;
 }
 
 .mod-slot-state {
     color: var(--zse-text-primary);
-    font-size: 9px;
+    font-size: 11px;
     -unity-font-style: bold;
     white-space: normal;
 }
 
 .mod-slot-action-btn {
-    height: 19px;
-    font-size: 9px;
+    height: 22px;
+    font-size: 11px;
     -unity-font-style: bold;
     letter-spacing: 0.5px;
     padding-left: 5px;
@@ -3131,7 +3076,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 }
 
 .mod-slot-option-btn {
-    height: 17px;
+    height: 22px;
     margin: 1px 3px 0 0;
     padding: 0 4px;
     background-color: var(--zse-surface-card);
@@ -3139,7 +3084,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     border-color: var(--zse-border-default);
     border-radius: var(--zse-radius-sm);
     color: var(--zse-text-primary);
-    font-size: 8px;
+    font-size: 11px;
     -unity-font-style: bold;
     letter-spacing: 0.3px;
     flex-shrink: 0;
@@ -3161,11 +3106,6 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     background-color: var(--zse-amber-16);
     border-color: var(--zse-border-amber);
     color: var(--zse-amber-highlight);
-}
-
-.loadout-col-center .paperdoll-slot .slot-value {
-    white-space: normal;
-    font-size: 11px;
 }
 
 .loadout-map-btn-full {
@@ -3223,7 +3163,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .hub-drag-ghost-label {
     color: var(--zse-text-primary);
-    font-size: 10px;
+    font-size: 11px;
     -unity-font-style: bold;
     margin-right: 6px;
     overflow: hidden;
@@ -3236,7 +3176,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     background-color: var(--zse-overlay-75);
     border-radius: var(--zse-radius-xs);
     color: var(--zse-amber-highlight);
-    font-size: 9px;
+    font-size: 11px;
     -unity-font-style: bold;
     flex-shrink: 0;
 }
@@ -3253,7 +3193,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .hub-tile-bar-label {
     color: var(--zse-amber-highlight);
-    font-size: 10px;
+    font-size: 11px;
     -unity-font-style: bold;
     margin-bottom: 4px;
 }
@@ -3265,11 +3205,11 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .hub-tile-action-btn {
     flex-grow: 1;
-    height: 24px;
-    font-size: 9px;
+    height: 26px;
+    font-size: 11px;
     margin-right: 4px;
-    padding-left: 4px;
-    padding-right: 4px;
+    padding-left: 5px;
+    padding-right: 5px;
 }
 
 .hub-tile-action-btn-last { margin-right: 0; }
@@ -3281,7 +3221,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .hub-pack-hint {
     color: var(--zse-text-secondary);
-    font-size: 9px;
+    font-size: 11px;
     white-space: normal;
     margin-top: 2px;
     margin-bottom: 3px;
@@ -3308,7 +3248,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .stash-pack-row-tag {
     width: 24px;
-    font-size: 8px;
+    font-size: 11px;
     -unity-font-style: bold;
     -unity-text-align: middle-right;
     color: var(--zse-amber-70);
@@ -3317,18 +3257,20 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 .stash-pack-row-tag-sec { color: var(--zse-moss-pale); }
 
 .stash-pack-btn {
-    height: 22px;
-    min-width: 28px;
-    padding-left: 5px;
-    padding-right: 5px;
+    height: 24px;
+    min-width: 30px;
+    padding-left: 6px;
+    padding-right: 6px;
     margin-left: 3px;
-    font-size: 9px;
+    font-size: 11px;
     -unity-font-style: bold;
     background-color: var(--zse-surface-elevated);
     border-width: 1px;
     border-color: var(--zse-amber-45);
     border-radius: 2px;
     color: var(--zse-amber-highlight);
+    transition-property: background-color, border-top-color, border-right-color, border-bottom-color, border-left-color;
+    transition-duration: 120ms;
 }
 
 .stash-pack-btn:hover {
@@ -3528,7 +3470,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     padding: 3px 8px;
     margin-right: 6px;
     margin-bottom: 4px;
-    font-size: 10px;
+    font-size: 11px;
     -unity-font-style: bold;
     letter-spacing: 0.7px;
     border-width: 1px 1px 1px 2px;
@@ -3603,142 +3545,178 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .future-station-sub {
     color: var(--zse-text-muted);
-    font-size: 10px;
+    font-size: 11px;
     margin-top: 1px;
 }
 
-.bunker-bottom-dock {
+.view-bunker-sidebar {
+    flex-direction: row;
+    padding: 14px 18px;
+    background-color: transparent;
+}
+
+.bunker-left-sidebar {
+    width: 34%;
+    min-width: 460px;
+    max-width: 580px;
+    height: 100%;
     flex-direction: column;
     flex-shrink: 0;
-    padding: 8px 12px;
-    background-color: var(--zse-surface-glass);
+    min-height: 0;
+    padding: 14px 16px;
 }
 
-.bunker-bottom-dock .bunker-core-row {
-    margin-bottom: 6px;
+.bunker-stage-open {
+    flex-grow: 1;
+    min-width: 0;
+    background-color: transparent;
+}
+
+.bunker-sidebar-header {
+    flex-direction: column;
+    padding-bottom: 10px;
+    margin-bottom: 10px;
+    border-bottom-width: 1px;
+    border-bottom-color: var(--zse-divider-soft);
+    flex-shrink: 0;
+}
+
+.bunker-status-row {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-top: 6px;
+}
+
+.bunker-station-tabs {
+    flex-direction: row;
+    flex-shrink: 0;
+    margin-bottom: 10px;
+}
+
+.bunker-station-tab-btn {
+    flex-grow: 1;
+    flex-basis: 0;
+    height: 32px;
+    padding-left: 6px;
+    padding-right: 6px;
+    margin: 0 5px 0 0;
+    font-size: 11px;
+    letter-spacing: 0.6px;
+    background-color: var(--zse-surface-subtle);
+    border-color: var(--zse-border-subtle-soft);
+    color: var(--zse-text-secondary);
+    white-space: nowrap;
+}
+
+.bunker-station-tab-btn-last { margin-right: 0; }
+
+.bunker-sidebar-scroll {
+    flex-grow: 1;
+    flex-basis: 0;
+    min-height: 0;
+}
+
+.bunker-core-row {
+    flex-direction: column;
     flex-grow: 0;
+    margin-bottom: 10px;
 }
 
-.bunker-bottom-dock .module-card {
-    padding: 7px 10px;
-    min-height: 118px;
-}
-
-.bunker-bottom-dock .module-desc-compact {
-    font-size: 10px;
-    margin-bottom: 3px;
-}
-
-.bunker-bottom-dock .station-req-text {
-    font-size: 9.5px;
-    margin-bottom: 4px;
-}
-
-.bunker-bottom-dock .station-upgrade-btn {
-    height: 28px;
-    font-size: 10px;
-}
-
-.bunker-bottom-dock .bunker-bottom-split {
-    margin-top: 0;
+.bunker-core-row .module-card {
     flex-grow: 0;
+    flex-basis: auto;
+    width: 100%;
+    margin-right: 0;
+    margin-bottom: 8px;
+    padding: 12px 14px;
+    background-color: var(--zse-card-bg-calm);
+    border-top-color: var(--zse-border-subtle-soft);
+    border-right-color: var(--zse-border-subtle-soft);
+    border-bottom-color: var(--zse-border-subtle-soft);
 }
 
-.bunker-bottom-dock .vehicle-assembly-panel { padding: 6px 10px; }
-
-.bunker-bottom-dock .bunker-future-col { padding: 5px 8px; }
-
-.bunker-bottom-dock .future-station-row {
-    padding: 2px 6px;
-    margin-bottom: 2px;
-}
-
-.bunker-bottom-dock .future-station-sub { display: none; }
-
-.bunker-bottom-dock-minimal {
-    padding: 6px 10px;
-    max-width: 780px;
-    align-self: center;
-    width: auto;
+.station-cross-link {
+    margin-top: 6px;
+    align-self: flex-start;
 }
 
 .bunker-overview-strip {
-    flex-direction: row;
-    align-items: center;
-    justify-content: center;
+    flex-direction: column;
+    align-items: stretch;
+    margin-bottom: 6px;
 }
 
 .bunker-ov-chip {
-    flex-direction: column;
+    flex-direction: row;
     align-items: center;
-    justify-content: center;
-    min-width: 146px;
-    margin: 0 8px 0 0;
-    padding: 7px 14px;
-    background-color: var(--zse-surface-card);
-    border-width: 1px 1px 2px 1px;
-    border-top-color: var(--zse-hairline);
-    border-right-color: var(--zse-hairline);
-    border-bottom-color: var(--zse-amber);
-    border-left-color: var(--zse-hairline);
+    justify-content: space-between;
+    width: 100%;
+    min-width: 0;
+    min-height: 48px;
+    margin: 0 0 8px 0;
+    padding: 10px 14px;
+    background-color: var(--zse-card-bg-calm);
+    border-width: 1px 1px 1px 3px;
+    border-top-color: var(--zse-border-subtle-soft);
+    border-right-color: var(--zse-border-subtle-soft);
+    border-bottom-color: var(--zse-border-subtle-soft);
+    border-left-color: var(--zse-amber);
     border-radius: var(--zse-radius-sm);
+    transition-property: background-color, border-top-color, border-right-color, border-bottom-color, border-left-color;
+    transition-duration: 120ms;
 }
 
 .bunker-ov-chip:hover {
-    background-color: var(--zse-card-hover);
-    border-color: var(--zse-amber);
+    background-color: var(--zse-card-hover-calm);
+    border-top-color: var(--zse-border-amber-soft);
+    border-right-color: var(--zse-border-amber-soft);
+    border-bottom-color: var(--zse-border-amber-soft);
 }
 
-.bunker-ov-chip-last {
-    margin-right: 0;
-}
+.bunker-ov-chip-last { margin-bottom: 0; }
 
-.bunker-ov-chip-ok {
-    border-bottom-color: var(--zse-moss-bright);
-}
+.bunker-ov-chip-ok { border-left-color: var(--zse-moss-bright); }
 
-.bunker-ov-chip-locked {
-    border-bottom-color: var(--zse-red);
-}
+.bunker-ov-chip-locked { border-left-color: var(--zse-red); }
 
 .bunker-ov-label {
-    color: var(--zse-text-muted);
-    font-size: 9px;
+    color: var(--zse-text-primary);
+    font-size: 12px;
     -unity-font-style: bold;
     letter-spacing: 0.9px;
 }
 
 .bunker-ov-val {
-    color: var(--zse-text-primary);
-    font-size: 13px;
+    color: var(--zse-text-secondary);
+    font-size: 12px;
     -unity-font-style: bold;
-    margin-top: 2px;
+    margin-top: 0;
 }
 
 .bunker-ov-val-ok { color: var(--zse-moss-pale); }
 .bunker-ov-val-locked { color: var(--zse-red-soft); }
 
 .bunker-station-tiers-detail {
-    flex-direction: row;
-    margin-top: 6px;
-    margin-bottom: 6px;
+    flex-direction: column;
+    margin-top: 2px;
+    margin-bottom: 10px;
 }
 
 .bunker-tier-card {
-    flex-grow: 1;
-    flex-basis: 0;
-    margin-right: 8px;
-    padding: 6px 9px;
-    background-color: var(--zse-overlay-75);
-    border-width: 1px 1px 1px 2px;
-    border-top-color: var(--zse-hairline);
-    border-right-color: var(--zse-hairline);
-    border-bottom-color: var(--zse-hairline);
+    flex-grow: 0;
+    flex-basis: auto;
+    width: 100%;
+    margin-right: 0;
+    margin-bottom: 6px;
+    padding: 9px 12px;
+    background-color: var(--zse-surface-subtle);
+    border-width: 0 0 0 3px;
     border-left-color: var(--zse-plaster);
-    border-radius: var(--zse-radius-sm);
+    border-radius: var(--zse-radius-xs);
 }
 
-.bunker-tier-card-last { margin-right: 0; }
+.bunker-tier-card-last { margin-bottom: 0; }
 
 .bunker-tier-card-unlocked {
     border-left-color: var(--zse-moss-bright);
@@ -3746,10 +3724,10 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 }
 
 .bunker-tier-title {
-    color: var(--zse-amber);
-    font-size: 10px;
+    color: var(--zse-text-primary);
+    font-size: 11px;
     -unity-font-style: bold;
-    letter-spacing: 0.8px;
+    letter-spacing: 0.7px;
     margin-bottom: 2px;
 }
 
@@ -3759,52 +3737,51 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .bunker-tier-desc {
     color: var(--zse-text-secondary);
-    font-size: 10px;
+    font-size: 12px;
     white-space: normal;
 }
 
-.bunker-bottom-dock .bunker-core-row-single .module-card {
-    flex-grow: 1;
-    margin-right: 0;
+.bunker-left-sidebar .bunker-bottom-split {
+    flex-direction: column;
+    flex-shrink: 0;
+    min-height: 0;
+    margin-top: 4px;
 }
 
-.bunker-bottom-dock .bunker-bottom-split-garage .vehicle-assembly-panel {
+.bunker-left-sidebar .vehicle-assembly-panel {
     width: 100%;
     margin-right: 0;
+    padding: 12px 14px;
+    flex-direction: column;
+    background-color: var(--zse-card-bg-calm);
+    border-width: 1px 1px 1px 3px;
+    border-top-color: var(--zse-border-subtle-soft);
+    border-right-color: var(--zse-border-subtle-soft);
+    border-bottom-color: var(--zse-border-subtle-soft);
+    border-left-color: var(--zse-amber);
 }
 
-/* Crafting live search & sub-filters (#178) */
-.crafting-search-row {
-    margin-bottom: 6px;
-    flex-shrink: 0;
-}
-
-.crafting-search-input {
-    height: 30px;
-    margin: 0;
-    flex-grow: 1;
-}
-
-.crafting-search-input > .unity-base-field__label {
-    display: none;
-}
-
-.crafting-search-input > .unity-text-field__input {
-    background-color: var(--zse-overlay-95);
-    color: var(--zse-text-primary);
-    border-width: 1px;
-    border-color: var(--zse-hairline-strong);
-    border-radius: var(--zse-radius-sm);
-    padding-left: 10px;
-    padding-right: 10px;
-    font-size: 12px;
-}
-
-.crafting-subfilter-bar {
+.bunker-left-sidebar .vehicle-body-row {
     flex-direction: row;
-    flex-wrap: wrap;
-    margin-bottom: 5px;
-    flex-shrink: 0;
+    align-items: flex-start;
+    margin-top: 6px;
+    margin-bottom: 10px;
+}
+
+.bunker-left-sidebar .vehicle-parts-icon {
+    width: 56px;
+    height: 56px;
+    margin-right: 12px;
+}
+
+.bunker-left-sidebar .vehicle-body-copy {
+    margin-right: 0;
+}
+
+.bunker-left-sidebar .vehicle-unlock-btn {
+    width: 100%;
+    min-width: 0;
+    height: 38px;
 }
 
 /* Loadout dual-slot automatic fists badge (#199) */
@@ -3817,7 +3794,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     border-left-color: var(--zse-moss-bright);
     border-radius: var(--zse-radius-xs);
     color: var(--zse-moss-pale);
-    font-size: 10px;
+    font-size: 11px;
     -unity-font-style: bold;
     letter-spacing: 0.5px;
     -unity-text-align: middle-center;
@@ -3841,7 +3818,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .hub-tooltip-title {
     color: var(--zse-text-primary);
-    font-size: 12px;
+    font-size: 13px;
     -unity-font-style: bold;
     margin-bottom: 2px;
     white-space: normal;
@@ -3849,7 +3826,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .hub-tooltip-subtitle {
     color: var(--zse-amber);
-    font-size: 9.5px;
+    font-size: 11px;
     -unity-font-style: bold;
     letter-spacing: 0.6px;
     margin-bottom: 5px;
@@ -3871,13 +3848,13 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .hub-tooltip-key {
     color: var(--zse-text-muted);
-    font-size: 10px;
+    font-size: 11px;
     margin-right: 10px;
 }
 
 .hub-tooltip-val {
     color: var(--zse-text-primary);
-    font-size: 10px;
+    font-size: 11px;
     -unity-font-style: bold;
 }
 
@@ -3886,7 +3863,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .hub-tooltip-desc {
     color: var(--zse-text-secondary);
-    font-size: 10px;
+    font-size: 11px;
     white-space: normal;
     margin-top: 3px;
 }
@@ -4018,10 +3995,10 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 }
 
 .crew-role-eyebrow {
-    color: var(--zse-amber);
-    font-size: 10px;
+    color: var(--zse-text-secondary);
+    font-size: 11px;
     -unity-font-style: bold;
-    letter-spacing: 1px;
+    letter-spacing: 0.8px;
 }
 
 .crew-role-name {
@@ -4061,7 +4038,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 .crew-action-btn {
     height: 30px;
     min-width: 138px;
-    font-size: 10px;
+    font-size: 11px;
     letter-spacing: 0.9px;
     padding-left: 10px;
     padding-right: 10px;
@@ -4091,30 +4068,36 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 .crew-bottom-dock {
     flex-direction: column;
     flex-shrink: 0;
-    padding: 8px 12px;
-    background-color: var(--zse-surface-glass);
+    padding: 7px 10px;
+    background-color: var(--zse-glass-panel-calm);
 }
 
 .crew-supply-strip-compact {
-    padding: 5px 10px;
+    padding: 4px 10px;
     margin-bottom: 5px;
     flex-shrink: 0;
 }
 
 .crew-live-row-compact {
-    margin-bottom: 6px;
+    margin-bottom: 5px;
     flex-grow: 0;
     flex-shrink: 0;
-    flex-basis: 136px;
-    min-height: 136px;
-    height: 136px;
+    flex-basis: 122px;
+    min-height: 122px;
+    height: 122px;
 }
 
 .crew-bottom-dock .crew-card-live {
-    padding: 6px 9px;
+    padding: 6px 10px;
     min-height: 0;
     height: 100%;
     overflow: hidden;
+    background-color: var(--zse-card-bg-calm);
+    border-top-color: var(--zse-divider-soft);
+    border-right-color: var(--zse-divider-soft);
+    border-bottom-color: var(--zse-divider-soft);
+    transition-property: background-color, border-top-color, border-right-color, border-bottom-color;
+    transition-duration: 120ms;
 }
 
 .crew-bottom-dock .crew-role-name { font-size: 13px; }
@@ -4122,14 +4105,14 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 .crew-bottom-dock .crew-role-desc { display: none; }
 
 .crew-bottom-dock .crew-role-bonus {
-    font-size: 10px;
-    margin-top: 3px;
+    font-size: 11px;
+    margin-top: 2px;
     white-space: normal;
 }
 
 .crew-bottom-dock .crew-action-btn {
-    height: 25px;
-    font-size: 10px;
+    height: 26px;
+    font-size: 11px;
 }
 
 .crew-bottom-dock .crew-summary-list {
@@ -4138,7 +4121,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 }
 
 .crew-bottom-dock .crew-summary-line {
-    font-size: 9.5px;
+    font-size: 11px;
     margin-bottom: 2px;
 }
 
@@ -4191,15 +4174,15 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 .trader-card {
     flex-grow: 1;
     flex-basis: 0;
-    margin-right: 14px;
-    background-color: var(--zse-card-bg);
-    border-width: 2px 1px 1px;
-    border-top-color: var(--zse-amber-border);
-    border-right-color: var(--zse-hairline);
-    border-bottom-color: var(--zse-hairline);
-    border-left-color: var(--zse-hairline);
+    margin-right: 12px;
+    background-color: var(--zse-card-bg-calm);
+    border-width: 1px;
+    border-top-color: var(--zse-border-subtle-soft);
+    border-right-color: var(--zse-border-subtle-soft);
+    border-bottom-color: var(--zse-border-subtle-soft);
+    border-left-color: var(--zse-border-subtle-soft);
     border-radius: var(--zse-radius-sm);
-    padding: 14px;
+    padding: 12px;
 }
 
 .trader-card-last { margin-right: 0; }
@@ -4253,14 +4236,14 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     border-color: var(--zse-tritium);
     border-radius: var(--zse-radius-xs);
     color: var(--zse-tritium);
-    font-size: 9px;
+    font-size: 11px;
     -unity-font-style: bold;
     letter-spacing: 0.6px;
 }
 
 .trader-rep-meta {
     color: var(--zse-text-muted);
-    font-size: 9.5px;
+    font-size: 11px;
     margin-top: 3px;
     letter-spacing: 0.4px;
 }
@@ -4288,7 +4271,9 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     color: var(--zse-text-secondary);
     font-size: 11px;
     -unity-font-style: bold;
-    letter-spacing: 1.1px;
+    letter-spacing: 1px;
+    transition-property: background-color, border-top-color, border-right-color, border-bottom-color, border-left-color, color;
+    transition-duration: 120ms;
 }
 
 .trader-mode-btn-last {
@@ -4350,7 +4335,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     border-color: var(--zse-border-amber-soft);
     border-radius: var(--zse-radius-xs);
     color: var(--zse-text-primary);
-    font-size: 10px;
+    font-size: 11px;
     -unity-font-style: bold;
 }
 
@@ -4372,7 +4357,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .active-contract-chip-title {
     color: var(--zse-text-primary);
-    font-size: 10px;
+    font-size: 11px;
     -unity-font-style: bold;
     margin-right: 6px;
     max-width: 170px;
@@ -4384,7 +4369,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 .active-contract-chip-pill {
     padding: 0 4px;
     border-radius: var(--zse-radius-xs);
-    font-size: 9px;
+    font-size: 11px;
     -unity-font-style: bold;
     background-color: var(--zse-amber-wash-strong);
     color: var(--zse-amber-highlight);
@@ -4405,9 +4390,8 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 .contracts-col-list {
     width: 46%;
     margin-right: 10px;
-    background-color: var(--zse-surface-card-alt);
-    border-width: 1px;
-    border-color: var(--zse-hairline);
+    background-color: var(--zse-surface-subtle);
+    border-width: 0;
     border-radius: var(--zse-radius-sm);
     padding: 8px 10px;
     flex-direction: column;
@@ -4417,9 +4401,8 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 .contracts-col-dossier {
     flex-grow: 1;
     flex-basis: 0;
-    background-color: var(--zse-surface-card-alt);
-    border-width: 1px;
-    border-color: var(--zse-hairline);
+    background-color: var(--zse-surface-subtle);
+    border-width: 0;
     border-radius: var(--zse-radius-sm);
     padding: 10px 12px;
     flex-direction: column;
@@ -4432,15 +4415,15 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 }
 
 .contracts-section-heading {
-    color: var(--zse-amber);
-    font-size: 10px;
+    color: var(--zse-text-secondary);
+    font-size: 11px;
     -unity-font-style: bold;
-    letter-spacing: 1.2px;
+    letter-spacing: 1px;
     padding-bottom: 4px;
     margin-top: 2px;
     margin-bottom: 6px;
     border-bottom-width: 1px;
-    border-bottom-color: var(--zse-hairline);
+    border-bottom-color: var(--zse-divider-soft);
 }
 
 .contracts-section-heading-spacer {
@@ -4451,15 +4434,17 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     flex-direction: column;
     align-items: stretch;
     margin: 0 0 6px 0;
-    padding: 7px 9px;
-    background-color: var(--zse-card-bg);
+    padding: 8px 10px;
+    background-color: var(--zse-card-bg-calm);
     border-width: 1px 1px 1px 3px;
-    border-top-color: var(--zse-hairline);
-    border-right-color: var(--zse-hairline);
-    border-bottom-color: var(--zse-hairline);
+    border-top-color: var(--zse-divider-soft);
+    border-right-color: var(--zse-divider-soft);
+    border-bottom-color: var(--zse-divider-soft);
     border-left-color: var(--zse-plaster);
     border-radius: var(--zse-radius-sm);
     -unity-text-align: upper-left;
+    transition-property: background-color, border-top-color, border-right-color, border-bottom-color;
+    transition-duration: 120ms;
 }
 
 .contract-list-row:hover {
@@ -4512,7 +4497,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     border-color: var(--zse-hairline);
     background-color: var(--zse-overlay-75);
     color: var(--zse-text-secondary);
-    font-size: 9px;
+    font-size: 11px;
     -unity-font-style: bold;
     letter-spacing: 0.5px;
 }
@@ -4539,7 +4524,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     padding: 1px 6px;
     border-radius: var(--zse-radius-xs);
     border-width: 1px;
-    font-size: 9px;
+    font-size: 11px;
     -unity-font-style: bold;
     letter-spacing: 0.6px;
 }
@@ -4643,7 +4628,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .contract-objective-progress-label {
     color: var(--zse-text-secondary);
-    font-size: 10px;
+    font-size: 11px;
     -unity-font-style: bold;
     flex-shrink: 0;
 }
@@ -4693,7 +4678,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     border-color: var(--zse-amber);
     border-radius: var(--zse-radius-xs);
     color: var(--zse-amber-highlight);
-    font-size: 10px;
+    font-size: 11px;
     -unity-font-style: bold;
     letter-spacing: 0.6px;
     white-space: normal;
@@ -4743,7 +4728,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .contract-action-hint {
     color: var(--zse-amber-highlight);
-    font-size: 10.5px;
+    font-size: 11px;
     margin-bottom: 6px;
     white-space: normal;
 }
@@ -4789,10 +4774,10 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 }
 
 .trader-faction {
-    color: var(--zse-amber);
-    font-size: 10px;
+    color: var(--zse-text-secondary);
+    font-size: 11px;
     -unity-font-style: bold;
-    letter-spacing: 1.2px;
+    letter-spacing: 0.9px;
 }
 
 .trader-name {
@@ -4800,13 +4785,6 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     font-size: 19px;
     -unity-font-style: bold;
     margin-top: 2px;
-}
-
-.trader-spec {
-    color: var(--zse-text-secondary);
-    font-size: 12px;
-    margin-top: 5px;
-    white-space: normal;
 }
 
 .traders-row-compact {
@@ -4856,9 +4834,8 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 .trade-col-buy {
     width: 54%;
     margin-right: 12px;
-    background-color: var(--zse-surface-card-alt);
-    border-width: 1px;
-    border-color: var(--zse-hairline);
+    background-color: var(--zse-surface-subtle);
+    border-width: 0;
     border-radius: var(--zse-radius-sm);
     padding: 10px 12px;
     flex-direction: column;
@@ -4868,9 +4845,8 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 .trade-col-sell {
     flex-grow: 1;
     flex-basis: 0;
-    background-color: var(--zse-surface-card-alt);
-    border-width: 1px;
-    border-color: var(--zse-hairline);
+    background-color: var(--zse-surface-subtle);
+    border-width: 0;
     border-radius: var(--zse-radius-sm);
     padding: 10px 12px;
     flex-direction: column;
@@ -4884,7 +4860,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     padding-bottom: 8px;
     margin-bottom: 8px;
     border-bottom-width: 1px;
-    border-bottom-color: var(--zse-hairline);
+    border-bottom-color: var(--zse-divider-soft);
     flex-shrink: 0;
 }
 
@@ -4902,15 +4878,24 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 .trade-item-row {
     flex-direction: row;
     align-items: center;
-    background-color: var(--zse-card-bg);
+    background-color: var(--zse-card-bg-calm);
     border-width: 1px 1px 1px 3px;
-    border-top-color: var(--zse-hairline);
-    border-right-color: var(--zse-hairline);
-    border-bottom-color: var(--zse-hairline);
+    border-top-color: var(--zse-divider-soft);
+    border-right-color: var(--zse-divider-soft);
+    border-bottom-color: var(--zse-divider-soft);
     border-left-color: var(--zse-amber-border);
     border-radius: var(--zse-radius-sm);
     padding: 8px 10px;
-    margin-bottom: 7px;
+    margin-bottom: 6px;
+    transition-property: background-color, border-top-color, border-right-color, border-bottom-color;
+    transition-duration: 120ms;
+}
+
+.trade-item-row:hover {
+    background-color: var(--zse-card-hover-calm);
+    border-top-color: var(--zse-border-subtle);
+    border-right-color: var(--zse-border-subtle);
+    border-bottom-color: var(--zse-border-subtle);
 }
 
 .trade-item-row-locked {
@@ -4979,7 +4964,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 .trade-sell-btn {
     min-width: 78px;
     height: 30px;
-    font-size: 10px;
+    font-size: 11px;
     padding-left: 8px;
     padding-right: 8px;
     margin-right: 6px;
@@ -4988,7 +4973,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 .trade-sell-all-btn {
     min-width: 64px;
     height: 30px;
-    font-size: 10px;
+    font-size: 11px;
     padding-left: 8px;
     padding-right: 8px;
 }
@@ -5025,14 +5010,12 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .traders-right-drawer .trader-name-compact { font-size: 13px; }
 
-.traders-right-drawer .trader-spec { font-size: 9.5px; }
-
 .traders-right-drawer .rep-row {
     flex-wrap: wrap;
 }
 
 .traders-right-drawer .rep-value {
-    font-size: 9.5px;
+    font-size: 11px;
 }
 
 .trader-portrait-fallback-hidden { display: none; }
@@ -5045,6 +5028,81 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 .recipe-list {
     flex-direction: column;
     flex-grow: 1;
+}
+
+/* Crafting live search & sub-filters (#255 blocker fix) */
+.crafting-search-row {
+    flex-direction: row;
+    align-items: center;
+    height: 36px;
+    margin-bottom: 8px;
+    flex-shrink: 0;
+}
+
+.crafting-search-input {
+    flex-grow: 1;
+    height: 34px;
+    margin: 0;
+    padding: 0;
+}
+
+.crafting-search-input > .unity-base-field__label,
+.crafting-search-input .unity-base-field__label {
+    display: none;
+}
+
+.crafting-search-input .unity-base-text-field__input,
+.crafting-search-input .unity-text-field__input {
+    height: 34px;
+    min-height: 34px;
+    padding: 0 10px;
+    margin: 0;
+    -unity-text-align: middle-left;
+    background-color: var(--zse-surface-input);
+    color: var(--zse-text-primary);
+    border-width: 1px;
+    border-color: var(--zse-border-default);
+    border-radius: var(--zse-radius-sm);
+    font-size: 13px;
+    --unity-cursor-color: var(--zse-amber);
+    --unity-selection-color: var(--zse-amber-selection);
+    transition-property: border-top-color, border-right-color, border-bottom-color, border-left-color, background-color;
+    transition-duration: 120ms;
+}
+
+.crafting-search-input:hover .unity-base-text-field__input,
+.crafting-search-input:hover .unity-text-field__input {
+    border-color: var(--zse-border-amber-soft);
+}
+
+.crafting-search-input:focus .unity-base-text-field__input,
+.crafting-search-input:focus .unity-text-field__input {
+    border-color: var(--zse-amber);
+}
+
+.crafting-search-input .unity-text-element__inner-input-field-component {
+    padding: 0;
+    margin: 0;
+    -unity-text-align: middle-left;
+}
+
+.crafting-search-clear-btn {
+    width: 30px;
+    min-width: 30px;
+    height: 34px;
+    padding: 0;
+    margin-left: 6px;
+    font-size: 16px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+    flex-shrink: 0;
+}
+
+.crafting-subfilter-bar {
+    flex-direction: row;
+    flex-wrap: wrap;
+    margin-bottom: 5px;
+    flex-shrink: 0;
 }
 
 .recipe-icon {
@@ -5098,15 +5156,21 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 .craft-card-live {
     flex-direction: row;
     align-items: center;
-    background-color: var(--zse-card-bg);
+    background-color: var(--zse-card-bg-calm);
     border-width: 1px 1px 1px 3px;
-    border-top-color: var(--zse-hairline);
-    border-right-color: var(--zse-hairline);
-    border-bottom-color: var(--zse-hairline);
+    border-top-color: var(--zse-divider-soft);
+    border-right-color: var(--zse-divider-soft);
+    border-bottom-color: var(--zse-divider-soft);
     border-left-color: var(--zse-plaster);
     border-radius: var(--zse-radius-sm);
     padding: 10px 12px;
-    margin-bottom: 8px;
+    margin-bottom: 7px;
+    transition-property: background-color, border-top-color, border-right-color, border-bottom-color;
+    transition-duration: 120ms;
+}
+
+.craft-card-live:hover {
+    background-color: var(--zse-card-hover-calm);
 }
 
 .craft-card-medbay {
@@ -5180,13 +5244,11 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     margin-bottom: 8px;
     flex-direction: row;
     align-items: center;
-    background-color: var(--zse-overlay-75);
-    border-width: 1px 1px 1px 2px;
-    border-top-color: var(--zse-hairline);
-    border-right-color: var(--zse-hairline);
-    border-bottom-color: var(--zse-hairline);
+    background-color: var(--zse-surface-subtle);
+    border-width: 0 0 0 2px;
     border-left-color: var(--zse-amber-border);
-    padding: 6px 8px;
+    border-radius: var(--zse-radius-xs);
+    padding: 6px 9px;
 }
 
 .craft-mat-icon {
@@ -5262,7 +5324,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
    ============================================================================ */
 
 .char-level-box {
-    background-color: var(--zse-overlay-75);
+    background-color: var(--zse-surface-subtle);
     padding: 10px 12px;
     margin-bottom: 10px;
     border-left-width: 3px;
@@ -5297,7 +5359,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .char-xp-meta-line {
     color: var(--zse-text-dim);
-    font-size: 10px;
+    font-size: 11px;
     letter-spacing: 0.4px;
     margin-top: 5px;
     white-space: normal;
@@ -5321,7 +5383,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .char-migration-text {
     color: var(--zse-info-text);
-    font-size: 10px;
+    font-size: 11px;
     -unity-font-style: bold;
     white-space: normal;
     flex-grow: 1;
@@ -5335,7 +5397,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     min-width: 44px;
     padding-left: 10px;
     padding-right: 10px;
-    font-size: 10px;
+    font-size: 11px;
     letter-spacing: 0.8px;
     flex-shrink: 0;
 }
@@ -5350,10 +5412,10 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     flex-grow: 1;
     flex-basis: 0;
     margin-right: 8px;
-    background-color: var(--zse-card-bg);
+    background-color: var(--zse-surface-subtle);
     padding: 9px 11px;
-    border-top-width: 1px;
-    border-top-color: var(--zse-hairline);
+    border-radius: var(--zse-radius-xs);
+    border-top-width: 0;
 }
 
 .char-metric-box-last { margin-right: 0; }
@@ -5367,7 +5429,8 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .traits-box {
     margin-top: 4px;
-    background-color: var(--zse-overlay-75);
+    background-color: var(--zse-surface-subtle);
+    border-radius: var(--zse-radius-xs);
     padding: 10px 12px;
     flex-grow: 1;
 }
@@ -5405,7 +5468,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     flex-grow: 1;
     flex-basis: 0;
     min-height: 0;
-    margin-bottom: 8px;
+    margin-bottom: 0;
 }
 
 .char-bonuses-list {
@@ -5414,15 +5477,15 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 }
 
 .char-bonus-group-header {
-    color: var(--zse-amber);
-    font-size: 9px;
+    color: var(--zse-text-secondary);
+    font-size: 11px;
     -unity-font-style: bold;
-    letter-spacing: 1.2px;
-    margin-top: 6px;
-    margin-bottom: 3px;
+    letter-spacing: 0.9px;
+    margin-top: 8px;
+    margin-bottom: 4px;
     padding-bottom: 2px;
     border-bottom-width: 1px;
-    border-bottom-color: var(--zse-line-16);
+    border-bottom-color: var(--zse-divider-soft);
 }
 
 .char-bonus-group-header-first {
@@ -5432,10 +5495,10 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 .char-bonus-row {
     flex-direction: row;
     align-items: flex-start;
-    background-color: var(--zse-surface-card);
+    background-color: var(--zse-card-bg-calm);
     border-left-width: 2px;
     border-left-color: var(--zse-moss-bright);
-    padding: 4px 8px;
+    padding: 5px 8px;
     margin-bottom: 4px;
 }
 
@@ -5462,16 +5525,69 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     min-width: 0;
 }
 
-.char-origin-strip {
-    padding-top: 8px;
-    border-top-width: 1px;
-    border-top-color: var(--zse-hairline);
-    flex-shrink: 0;
+/* Structured Bonus Cards & Chips (#256) */
+.bonus-entry-card {
+    flex-direction: column;
+    background-color: var(--zse-card-bg-calm);
+    border-width: 0 0 0 2px;
+    border-left-color: var(--zse-border-default);
+    border-radius: var(--zse-radius-xs);
+    padding: 7px 10px;
+    margin-bottom: 6px;
+}
+
+.bonus-entry-header {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 5px;
+}
+
+.bonus-entry-title {
+    color: var(--zse-text-primary);
+    font-size: 12px;
+    -unity-font-style: bold;
+    letter-spacing: 0.4px;
+    flex-shrink: 1;
+    min-width: 0;
+    margin-right: 6px;
+    white-space: normal;
+}
+
+.bonus-chips-wrap {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.bonus-stat-chip {
+    padding: 2px 7px;
+    margin-right: 5px;
+    margin-bottom: 4px;
+    background-color: var(--zse-surface-subtle);
+    border-width: 1px;
+    border-color: var(--zse-border-subtle-soft);
+    border-radius: var(--zse-radius-xs);
+    color: var(--zse-text-secondary);
+    font-size: 11px;
+    -unity-font-style: bold;
+}
+
+.bonus-stat-chip-positive {
+    background-color: var(--zse-moss-12);
+    border-color: var(--zse-border-moss-soft);
+    color: var(--zse-moss-pale);
+}
+
+.bonus-stat-chip-crew {
+    background-color: var(--zse-amber-08);
+    border-color: var(--zse-border-amber-soft);
+    color: var(--zse-amber-highlight);
 }
 
 .char-respec-btn {
     height: 28px;
-    font-size: 10px;
+    font-size: 11px;
     letter-spacing: 0.7px;
     padding-left: 10px;
     padding-right: 10px;
@@ -5558,8 +5674,8 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 }
 
 .skill-tab-btn {
-    font-size: 10px;
-    letter-spacing: 0.5px;
+    font-size: 11px;
+    letter-spacing: 0.25px;
     padding-left: 4px;
     padding-right: 4px;
     white-space: nowrap;
@@ -5595,11 +5711,58 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 }
 
 .skill-filter-pill {
-    height: 24px;
-    font-size: 9px;
-    letter-spacing: 0.7px;
+    height: 28px;
+    font-size: 11px;
+    letter-spacing: 0.5px;
     padding-left: 6px;
     padding-right: 6px;
+}
+
+/* Weapon legend bar & inline path weapon list (#258) */
+.skill-weapon-legend-bar {
+    flex-direction: column;
+    background-color: var(--zse-surface-subtle);
+    border-width: 0 0 0 2px;
+    border-left-color: var(--zse-border-default);
+    border-radius: var(--zse-radius-xs);
+    padding: 6px 10px;
+    margin-bottom: 6px;
+    flex-shrink: 0;
+}
+
+.skill-weapon-legend-row {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-bottom: 2px;
+}
+
+.skill-weapon-legend-key {
+    color: var(--zse-text-primary);
+    font-size: 11px;
+    -unity-font-style: bold;
+    letter-spacing: 0.4px;
+    margin-right: 6px;
+    flex-shrink: 0;
+}
+
+.skill-weapon-legend-val {
+    color: var(--zse-text-secondary);
+    font-size: 11px;
+    white-space: normal;
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
+}
+
+.skill-path-weapons {
+    color: var(--zse-text-secondary);
+    font-size: 11px;
+    margin-right: 6px;
+    margin-bottom: 2px;
+    white-space: normal;
+    flex-shrink: 1;
+    min-width: 0;
 }
 
 .skill-tree-scroll {
@@ -5654,7 +5817,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .skill-tier-header-title {
     color: var(--zse-text-primary);
-    font-size: 10px;
+    font-size: 11px;
     -unity-font-style: bold;
     letter-spacing: 0.9px;
     flex-shrink: 1;
@@ -5664,7 +5827,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 }
 
 .skill-tier-header-badge {
-    font-size: 9px;
+    font-size: 11px;
     -unity-font-style: bold;
     letter-spacing: 0.8px;
     color: var(--zse-moss-pale);
@@ -5694,17 +5857,19 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     flex-grow: 1;
     flex-basis: 0;
     min-width: 0;
-    background-color: var(--zse-card-bg);
+    background-color: var(--zse-card-bg-calm);
     border-width: 1px 1px 1px 3px;
-    border-top-color: var(--zse-hairline);
-    border-right-color: var(--zse-hairline);
-    border-bottom-color: var(--zse-hairline);
+    border-top-color: var(--zse-divider-soft);
+    border-right-color: var(--zse-divider-soft);
+    border-bottom-color: var(--zse-divider-soft);
     border-left-color: var(--zse-hairline-strong);
     border-radius: var(--zse-radius-sm);
     padding: 8px 10px;
     margin-right: 8px;
     flex-direction: column;
     justify-content: space-between;
+    transition-property: background-color, border-top-color, border-right-color, border-bottom-color;
+    transition-duration: 120ms;
 }
 
 .skill-node-row-last {
@@ -5795,7 +5960,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     padding: 1px 5px;
     margin-right: 5px;
     margin-bottom: 2px;
-    font-size: 8px;
+    font-size: 11px;
     -unity-font-style: bold;
     letter-spacing: 0.7px;
     color: var(--zse-text-secondary);
@@ -5809,7 +5974,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 .skill-capstone-badge {
     padding: 1px 6px;
     margin-bottom: 2px;
-    font-size: 8px;
+    font-size: 11px;
     -unity-font-style: bold;
     letter-spacing: 0.8px;
     color: var(--zse-text-dark);
@@ -5843,7 +6008,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .skill-desc {
     color: var(--zse-text-secondary);
-    font-size: 10px;
+    font-size: 11px;
     white-space: normal;
 }
 
@@ -5861,10 +6026,10 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 }
 
 .skill-learn-btn {
-    min-height: 27px;
+    min-height: 28px;
     height: auto;
-    font-size: 9px;
-    letter-spacing: 0.7px;
+    font-size: 11px;
+    letter-spacing: 0.5px;
     padding: 4px 8px;
     white-space: normal;
     -unity-text-align: middle-center;
@@ -6021,7 +6186,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .coop-field-caption {
     color: var(--zse-text-muted);
-    font-size: 10px;
+    font-size: 11px;
     -unity-font-style: bold;
     letter-spacing: 0.8px;
     margin-right: 5px;
@@ -6039,16 +6204,30 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     margin-right: 8px;
 }
 
-.coop-ip-input > .unity-text-field__input, .coop-port-input > .unity-text-field__input {
-    background-color: var(--zse-overlay-95);
+.coop-ip-input > .unity-base-text-field__input,
+.coop-ip-input > .unity-text-field__input,
+.coop-port-input > .unity-base-text-field__input,
+.coop-port-input > .unity-text-field__input {
+    background-color: var(--zse-surface-input);
     color: var(--zse-text-primary);
     border-width: 1px;
-    border-color: var(--zse-hairline-strong);
+    border-color: var(--zse-border-default);
     border-radius: 3px;
     padding-left: 8px;
     padding-right: 8px;
     font-size: 12px;
     -unity-font-style: bold;
+    --unity-cursor-color: var(--zse-amber);
+    --unity-selection-color: var(--zse-amber-selection);
+    transition-property: border-top-color, border-right-color, border-bottom-color, border-left-color;
+    transition-duration: 120ms;
+}
+
+.coop-ip-input:focus > .unity-base-text-field__input,
+.coop-ip-input:focus > .unity-text-field__input,
+.coop-port-input:focus > .unity-base-text-field__input,
+.coop-port-input:focus > .unity-text-field__input {
+    border-color: var(--zse-amber);
 }
 
 .coop-action-btn {
@@ -6082,8 +6261,8 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 }
 
 .coop-kick-btn {
-    height: 26px;
-    font-size: 10px;
+    height: 28px;
+    font-size: 11px;
     letter-spacing: 0.8px;
     margin-top: 8px;
     padding-left: 8px;
@@ -6179,12 +6358,14 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     color: var(--zse-text-secondary);
     font-size: 11px;
     -unity-font-style: bold;
-    letter-spacing: 0.8px;
+    letter-spacing: 0.7px;
     border-width: 1px;
-    border-color: var(--zse-hairline-strong);
+    border-color: var(--zse-border-subtle);
     border-radius: var(--zse-radius-sm);
     white-space: nowrap;
     flex-shrink: 0;
+    transition-property: background-color, border-top-color, border-right-color, border-bottom-color, border-left-color, color;
+    transition-duration: 120ms;
 }
 
 .coop-mode-switch-btn:hover {
@@ -6230,16 +6411,16 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .coop-connecting-label {
     color: var(--zse-amber);
-    font-size: 10px;
+    font-size: 11px;
     -unity-font-style: bold;
     letter-spacing: 0.8px;
     margin-right: 8px;
 }
 
 .coop-cancel-btn {
-    height: 24px;
+    height: 26px;
     min-width: 82px;
-    font-size: 10px;
+    font-size: 11px;
     letter-spacing: 0.8px;
     padding-top: 0;
     padding-bottom: 0;
@@ -6301,9 +6482,9 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 .coop-friends-count-pill { margin-right: 0; }
 
 .coop-refresh-btn {
-    height: 24px;
+    height: 26px;
     min-width: 106px;
-    font-size: 10px;
+    font-size: 11px;
     letter-spacing: 0.8px;
     padding-top: 0;
     padding-bottom: 0;
@@ -6406,15 +6587,15 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .coop-friend-sub {
     color: var(--zse-text-secondary);
-    font-size: 10px;
+    font-size: 11px;
     margin-top: 1px;
     white-space: nowrap;
 }
 
 .coop-friend-join-btn {
-    height: 24px;
+    height: 26px;
     min-width: 82px;
-    font-size: 10px;
+    font-size: 11px;
     letter-spacing: 0.8px;
     padding-top: 0;
     padding-bottom: 0;
@@ -6432,37 +6613,47 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .coop-top-dock {
     flex-shrink: 0;
-    padding: 4px 10px;
-    background-color: var(--zse-surface-glass);
+    padding: 6px 12px;
+    background-color: var(--zse-glass-panel-calm);
 }
 
 .coop-top-dock .panel-header-row {
-    padding-bottom: 3px;
-    margin-bottom: 4px;
+    padding-bottom: 5px;
+    margin-bottom: 5px;
     flex-shrink: 0;
-    min-height: 34px;
+    min-height: 30px;
 }
 
 .coop-transport-bar-compact {
-    padding: 2px 8px;
-    margin-bottom: 2px;
+    padding: 3px 8px;
+    margin-bottom: 3px;
+    background-color: var(--zse-surface-subtle);
+    border-top-width: 0;
+    border-right-width: 0;
+    border-bottom-width: 0;
 }
 
 .coop-controls-bar-compact {
-    padding: 2px 8px;
-    margin-bottom: 2px;
+    padding: 3px 8px;
+    margin-bottom: 3px;
+    background-color: var(--zse-surface-subtle);
+    border-top-width: 0;
+    border-right-width: 0;
+    border-bottom-width: 0;
 }
 
 .coop-friends-strip-compact {
-    padding: 2px 8px;
+    padding: 3px 8px;
     margin-bottom: 0;
+    background-color: var(--zse-surface-subtle);
+    border-width: 0;
 }
 
-.coop-friends-strip-compact .coop-friends-header { margin-bottom: 2px; }
+.coop-friends-strip-compact .coop-friends-header { margin-bottom: 3px; }
 
 .coop-friends-strip-compact .coop-friends-scroll {
     min-height: 20px;
-    max-height: 68px;
+    max-height: 62px;
     flex-grow: 0;
     flex-shrink: 0;
 }
@@ -6472,24 +6663,27 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 .stage-open-spacer-coop {
     flex-grow: 1;
     flex-basis: 0;
-    min-height: 120px;
+    min-height: 140px;
 }
 
 .coop-bottom-dock {
     flex-shrink: 0;
-    padding: 6px 10px;
-    background-color: var(--zse-surface-glass);
+    padding: 7px 12px;
+    background-color: var(--zse-glass-panel-calm);
 }
 
 .coop-slots-row-compact {
-    margin-bottom: 4px;
+    margin-bottom: 5px;
     flex-grow: 0;
-    min-height: 104px;
+    min-height: 98px;
 }
 
 .coop-bottom-dock .coop-slot {
-    padding: 6px 9px;
-    min-height: 100px;
+    padding: 7px 10px;
+    min-height: 94px;
+    background-color: var(--zse-card-bg-calm);
+    border-right-color: var(--zse-divider-soft);
+    border-bottom-color: var(--zse-divider-soft);
 }
 
 .coop-bottom-dock .coop-slot-header { margin-bottom: 6px; }
@@ -6505,7 +6699,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 }
 
 .coop-bottom-dock .coop-kick-btn {
-    height: 24px;
+    height: 26px;
     margin-top: 4px;
 }
 
@@ -6560,7 +6754,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .coop-lamp-chip-status {
     color: var(--zse-moss-bright);
-    font-size: 9px;
+    font-size: 11px;
     -unity-font-style: bold;
     letter-spacing: 0.8px;
     margin-top: 1px;
@@ -6668,7 +6862,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .loadout-slot-mod-badges {
     color: var(--zse-text-muted);
-    font-size: 9px;
+    font-size: 11px;
     -unity-font-style: bold;
     letter-spacing: 0.5px;
     margin-top: 1px;
@@ -6679,11 +6873,11 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 }
 
 .loadout-slot-mod-btn {
-    height: 22px;
+    height: 24px;
     padding-left: 7px;
     padding-right: 7px;
     margin-right: 6px;
-    font-size: 9px;
+    font-size: 11px;
     letter-spacing: 0.6px;
     border-color: var(--zse-amber-border);
     color: var(--zse-amber);
@@ -6699,7 +6893,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .stash-mod-badges {
     color: var(--zse-text-muted);
-    font-size: 9px;
+    font-size: 11px;
     -unity-font-style: bold;
     letter-spacing: 0.5px;
     margin-top: 2px;
@@ -6772,18 +6966,20 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 .modding-weapon-card {
     flex-direction: row;
     align-items: center;
-    background-color: var(--zse-card-bg);
+    background-color: var(--zse-card-bg-calm);
     border-width: 1px 1px 1px 3px;
-    border-top-color: var(--zse-hairline);
-    border-right-color: var(--zse-hairline);
-    border-bottom-color: var(--zse-hairline);
+    border-top-color: var(--zse-divider-soft);
+    border-right-color: var(--zse-divider-soft);
+    border-bottom-color: var(--zse-divider-soft);
     border-left-color: var(--zse-border-default);
     border-radius: var(--zse-radius-sm);
-    padding: 7px 9px;
+    padding: 8px 10px;
     margin-bottom: 6px;
     margin-left: 0;
     margin-right: 0;
     -unity-text-align: middle-left;
+    transition-property: background-color, border-top-color, border-right-color, border-bottom-color;
+    transition-duration: 120ms;
 }
 
 .modding-weapon-card:hover {
@@ -6850,7 +7046,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .modding-caliber-tag {
     color: var(--zse-amber);
-    font-size: 9px;
+    font-size: 11px;
     -unity-font-style: bold;
     letter-spacing: 0.6px;
     margin-right: 8px;
@@ -6860,7 +7056,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     padding: 2px 5px;
     border-radius: var(--zse-radius-xs);
     border-width: 1px;
-    font-size: 8px;
+    font-size: 11px;
     -unity-font-style: bold;
     letter-spacing: 0.6px;
     flex-shrink: 0;
@@ -6929,7 +7125,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 .modding-empty-btn {
     height: 30px;
     margin-right: 6px;
-    font-size: 10px;
+    font-size: 11px;
 }
 
 .modding-empty-btn-last {
@@ -6946,7 +7142,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .modding-selected-location-label {
     color: var(--zse-text-secondary);
-    font-size: 10px;
+    font-size: 11px;
     -unity-font-style: bold;
     letter-spacing: 0.7px;
     white-space: normal;
@@ -6961,7 +7157,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     flex-grow: 1;
     flex-basis: 0;
     height: 32px;
-    font-size: 10px;
+    font-size: 11px;
     letter-spacing: 0.8px;
     margin-right: 6px;
     padding-left: 6px;
@@ -7028,12 +7224,24 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     align-items: center;
 }
 
+.modding-detail-subtitle {
+    align-self: flex-start;
+    margin-top: 3px;
+    padding: 2px 7px;
+    background-color: var(--zse-surface-subtle);
+    border-radius: var(--zse-radius-xs);
+    color: var(--zse-text-secondary);
+    font-size: 11px;
+    -unity-font-style: bold;
+    letter-spacing: 0.7px;
+}
+
 .modding-strip-all-btn {
-    height: 24px;
+    height: 26px;
     padding-left: 8px;
     padding-right: 8px;
     margin-left: 6px;
-    font-size: 9px;
+    font-size: 11px;
     letter-spacing: 0.6px;
     border-color: var(--zse-red-border);
     color: var(--zse-red-pale);
@@ -7058,14 +7266,14 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 }
 
 .modding-slot-card {
-    background-color: var(--zse-card-bg);
+    background-color: var(--zse-card-bg-calm);
     border-width: 1px 1px 1px 3px;
-    border-top-color: var(--zse-hairline);
-    border-right-color: var(--zse-hairline);
-    border-bottom-color: var(--zse-hairline);
+    border-top-color: var(--zse-divider-soft);
+    border-right-color: var(--zse-divider-soft);
+    border-bottom-color: var(--zse-divider-soft);
     border-left-color: var(--zse-border-default);
     border-radius: var(--zse-radius-sm);
-    padding: 7px 9px;
+    padding: 8px 10px;
     margin-bottom: 7px;
 }
 
@@ -7093,15 +7301,15 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 }
 
 .modding-slot-header-title {
-    color: var(--zse-amber);
-    font-size: 10px;
+    color: var(--zse-text-primary);
+    font-size: 11px;
     -unity-font-style: bold;
-    letter-spacing: 1px;
+    letter-spacing: 0.8px;
 }
 
 .modding-slot-unsupported-text {
     color: var(--zse-text-muted);
-    font-size: 10px;
+    font-size: 11px;
     -unity-font-style: italic;
 }
 
@@ -7109,7 +7317,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     padding: 1px 5px;
     border-radius: var(--zse-radius-xs);
     border-width: 1px;
-    font-size: 8px;
+    font-size: 11px;
     -unity-font-style: bold;
     letter-spacing: 0.6px;
 }
@@ -7140,12 +7348,14 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 .modding-option-row {
     flex-direction: row;
     align-items: center;
-    background-color: var(--zse-overlay-75);
+    background-color: var(--zse-surface-subtle);
     border-width: 1px;
-    border-color: var(--zse-hairline);
+    border-color: var(--zse-divider-soft);
     border-radius: var(--zse-radius-xs);
-    padding: 4px 6px;
+    padding: 5px 7px;
     margin-bottom: 4px;
+    transition-property: background-color, border-top-color, border-right-color, border-bottom-color, border-left-color;
+    transition-duration: 120ms;
 }
 
 .modding-option-row:hover {
@@ -7194,27 +7404,27 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .modding-option-qty {
     color: var(--zse-amber);
-    font-size: 9px;
+    font-size: 11px;
     -unity-font-style: bold;
 }
 
 .modding-option-missing-qty {
     color: var(--zse-text-muted);
-    font-size: 9px;
+    font-size: 11px;
 }
 
 .modding-option-meta {
     color: var(--zse-text-secondary);
-    font-size: 9px;
+    font-size: 11px;
     margin-top: 1px;
 }
 
 .modding-option-btn {
-    height: 24px;
-    padding-left: 7px;
-    padding-right: 7px;
-    font-size: 9px;
-    letter-spacing: 0.5px;
+    height: 26px;
+    padding-left: 8px;
+    padding-right: 8px;
+    font-size: 11px;
+    letter-spacing: 0.4px;
     flex-shrink: 0;
 }
 
@@ -7230,11 +7440,11 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 }
 
 .modding-link-btn {
-    height: 22px;
+    height: 24px;
     padding-left: 6px;
     padding-right: 6px;
     margin-left: 4px;
-    font-size: 8px;
+    font-size: 11px;
     letter-spacing: 0.5px;
     border-color: var(--zse-amber-border);
     color: var(--zse-amber);

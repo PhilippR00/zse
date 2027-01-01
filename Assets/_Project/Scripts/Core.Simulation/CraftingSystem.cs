@@ -245,7 +245,7 @@ namespace ZSE.Core.Simulation
         {
             return stationType switch
             {
-                BunkerStationType.Medbay => "Sanitätsstation",
+                BunkerStationType.Medbay => "Medbay",
                 BunkerStationType.Garage => "Garage",
                 _ => "Werkbank"
             };

@@ -404,7 +404,7 @@ namespace ZSE.Core.Simulation
                     new BunkerStationDefinitionData
                     {
                         stationType = "Medbay",
-                        displayName = "Sanitätsstation & Schleuse",
+                        displayName = "Medbay & Schleuse",
                         minLevel = 1,
                         maxLevel = 3,
                         tiers = new List<BunkerStationTierData>
@@ -580,7 +580,7 @@ namespace ZSE.Core.Simulation
                     {
                         recipeId = "craft_antidote",
                         displayName = "Gegenmittel-Synthese (×1)",
-                        description = "Stellt in der ausgebauten Sanitätsstation eine versiegelte Antivirus-Ampulle her.",
+                        description = "Stellt in der ausgebauten Medbay eine versiegelte Antivirus-Ampulle her.",
                         requiredStation = "Medbay",
                         requiredStationLevel = 3,
                         outputItemId = "med_antidote",

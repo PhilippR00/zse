@@ -474,22 +474,32 @@ namespace ZSE.Tests.PlayMode
 
             Assert.That(liveStage.IsModdingInteractiveInspectionActive, Is.True);
             Assert.That(liveStage.WorkbenchWeaponInstance, Is.Not.Null);
+            Assert.That(ui.Root.Q("modding-weapon-count-pill"), Is.Null, "Legacy #modding-weapon-count-pill must be removed.");
+            Assert.That(ui.Root.Q("modding-rotate-left-btn"), Is.Null, "Legacy #modding-rotate-left-btn must be removed.");
+            Assert.That(ui.Root.Q("modding-rotate-right-btn"), Is.Null, "Legacy #modding-rotate-right-btn must be removed.");
+            VisualElement stageWindow = ui.Root.Q("modding-stage-window");
+            Assert.That(stageWindow, Is.Not.Null, "Missing #modding-stage-window for drag orbit.");
+            Assert.That(stageWindow.pickingMode, Is.EqualTo(PickingMode.Position));
             Quaternion rotBefore = liveStage.WorkbenchWeaponInstance.transform.rotation;
             float baseFov = sceneCtrl.TargetCameraPose.FieldOfView;
             Assert.That(baseFov, Is.EqualTo(36f).Within(0.1f));
 
-            // Rotate right (+35°)
-            ClickButton(ui.Root.Q<Button>("modding-rotate-right-btn"));
-            Assert.That(liveStage.ModdingOrbitTargetYaw, Is.EqualTo(35f).Within(0.01f));
+            // Drag right on modding stage (+64px -> ~+35° target yaw)
+            Vector2 center = stageWindow.worldBound.center;
+            DispatchPointerDown(stageWindow, button: 0, position: center);
+            DispatchPointerMove(stageWindow, button: 0, pressedButtons: 1, position: center + new Vector2(64f, 0f));
+            DispatchPointerUp(stageWindow, button: 0, position: center + new Vector2(64f, 0f));
+            Assert.That(liveStage.ModdingOrbitTargetYaw, Is.GreaterThan(20f));
             for (int i = 0; i < 8; i++) yield return null;
-            Assert.That(liveStage.ModdingOrbitYaw, Is.GreaterThan(0.5f), "Orbit yaw must interpolate smoothly toward +35°.");
+            Assert.That(liveStage.ModdingOrbitYaw, Is.GreaterThan(0.5f), "Orbit yaw must interpolate smoothly toward positive target yaw.");
             Assert.That(Quaternion.Angle(rotBefore, liveStage.WorkbenchWeaponInstance.transform.rotation), Is.GreaterThan(0.5f));
 
-            // Rotate left (-35° x2 -> target -35°)
+            // Drag left on modding stage (-128px -> negative target yaw)
             float yawAfterRight = liveStage.ModdingOrbitYaw;
-            ClickButton(ui.Root.Q<Button>("modding-rotate-left-btn"));
-            ClickButton(ui.Root.Q<Button>("modding-rotate-left-btn"));
-            Assert.That(liveStage.ModdingOrbitTargetYaw, Is.EqualTo(-35f).Within(0.01f));
+            DispatchPointerDown(stageWindow, button: 0, position: center + new Vector2(64f, 0f));
+            DispatchPointerMove(stageWindow, button: 0, pressedButtons: 1, position: center + new Vector2(-64f, 0f));
+            DispatchPointerUp(stageWindow, button: 0, position: center + new Vector2(-64f, 0f));
+            Assert.That(liveStage.ModdingOrbitTargetYaw, Is.LessThan(-20f));
             for (int i = 0; i < 8; i++) yield return null;
             Assert.That(liveStage.ModdingOrbitYaw, Is.LessThan(yawAfterRight));
 
@@ -628,8 +638,7 @@ namespace ZSE.Tests.PlayMode
 
             // Screenshot 3: MODDING in ZOOM mode with rotated 3D weapon + hover stat-delta preview (Scope3x replacing RedDot) + missing mod CRAFTEN/HÄNDLER links
             ClickButton(ui.Root.Q<Button>("modding-zoom-btn"));
-            ClickButton(ui.Root.Q<Button>("modding-rotate-right-btn"));
-            liveStage.AddModdingWeaponOrbit(10f, 12f);
+            liveStage.AddModdingWeaponOrbit(45f, 12f);
             sceneCtrl.SnapCameraToTargetPose();
             yield return WaitFrames(24);
             ui.SetModdingHoverPreview(WeaponAttachmentFlags.Scope3x, isDetach: false);
@@ -681,6 +690,41 @@ namespace ZSE.Tests.PlayMode
             }
 
             return string.Empty;
+        }
+
+        private static void DispatchPointerDown(VisualElement target, int button, Vector2 position)
+        {
+            using var evt = PointerDownEvent.GetPooled();
+            evt.target = target;
+            SetPointerEventFields(evt, PointerId.mousePointerId, button, button == 1 ? 2 : 1, position);
+            target.SendEvent(evt);
+        }
+
+        private static void DispatchPointerMove(VisualElement target, int button, int pressedButtons, Vector2 position)
+        {
+            using var evt = PointerMoveEvent.GetPooled();
+            evt.target = target;
+            SetPointerEventFields(evt, PointerId.mousePointerId, button, pressedButtons, position);
+            target.SendEvent(evt);
+        }
+
+        private static void DispatchPointerUp(VisualElement target, int button, Vector2 position)
+        {
+            using var evt = PointerUpEvent.GetPooled();
+            evt.target = target;
+            SetPointerEventFields(evt, PointerId.mousePointerId, button, 0, position);
+            target.SendEvent(evt);
+        }
+
+        private static void SetPointerEventFields<T>(PointerEventBase<T> evt, int pointerId, int button, int pressedButtons, Vector2 position)
+            where T : PointerEventBase<T>, new()
+        {
+            var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public;
+            typeof(PointerEventBase<T>).GetProperty("pointerId", flags)?.SetValue(evt, pointerId);
+            typeof(PointerEventBase<T>).GetProperty("button", flags)?.SetValue(evt, button);
+            typeof(PointerEventBase<T>).GetProperty("pressedButtons", flags)?.SetValue(evt, pressedButtons);
+            typeof(PointerEventBase<T>).GetProperty("position", flags)?.SetValue(evt, (Vector3)position);
+            typeof(PointerEventBase<T>).GetProperty("localPosition", flags)?.SetValue(evt, (Vector3)position);
         }
 
         private static void ClickButton(Button button)
