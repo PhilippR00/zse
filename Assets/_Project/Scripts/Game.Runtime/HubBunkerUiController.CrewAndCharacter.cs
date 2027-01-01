@@ -270,11 +270,8 @@ namespace ZSE.Game.Runtime
             var sumHeader = new VisualElement();
             sumHeader.AddToClassList("module-card-top");
             var sumTitleStack = new VisualElement();
-            var sumEye = new Label("VERSORGUNG & BILANZ");
-            sumEye.AddToClassList("crew-role-eyebrow");
             var sumTitle = new Label("GESAMT-BILANZ");
             sumTitle.AddToClassList("crew-role-name");
-            sumTitleStack.Add(sumEye);
             sumTitleStack.Add(sumTitle);
 
             var sumPill = new Label();
@@ -302,11 +299,7 @@ namespace ZSE.Game.Runtime
             sumHeader.Add(sumPill);
             summaryCard.Add(sumHeader);
 
-            var sumList = new ScrollView(ScrollViewMode.Vertical)
-            {
-                verticalScrollerVisibility = ScrollerVisibility.Auto,
-                horizontalScrollerVisibility = ScrollerVisibility.Hidden
-            };
+            var sumList = new VisualElement();
             sumList.AddToClassList("crew-summary-list");
             if (activeCount == 0)
             {
@@ -332,14 +325,20 @@ namespace ZSE.Game.Runtime
                 runwayLine.AddToClassList("crew-summary-line");
                 sumList.Add(runwayLine);
 
+                var activeRoleTitles = new List<string>(activeCount);
                 for (int i = 0; i < roles.Count; i++)
                 {
                     if (profile != null && profile.HasCrewRole(roles[i].RoleId))
                     {
-                        var line = new Label(string.Format(CultureInfo.InvariantCulture, "• {0}: {1}", roles[i].RoleTitle, roles[i].BonusSummaryDe));
-                        line.AddToClassList("crew-summary-line");
-                        sumList.Add(line);
+                        activeRoleTitles.Add(roles[i].RoleTitle);
                     }
+                }
+
+                if (activeRoleTitles.Count > 0)
+                {
+                    var activeRolesLine = new Label("Aktiv: " + string.Join(" · ", activeRoleTitles));
+                    activeRolesLine.AddToClassList("crew-summary-line");
+                    sumList.Add(activeRolesLine);
                 }
             }
 

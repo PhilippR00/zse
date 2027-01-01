@@ -4131,6 +4131,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 }
 
 .crew-bottom-dock .crew-card-actions {
+    margin-top: auto;
     flex-shrink: 0;
     min-height: 28px;
     padding-top: 4px;
@@ -4145,11 +4146,11 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 .crew-bottom-dock .crew-summary-list {
     flex-grow: 1;
     flex-shrink: 1;
-    flex-basis: 0;
+    flex-basis: auto;
     min-height: 0;
     margin-top: 2px;
     margin-bottom: 4px;
-    padding-right: 4px;
+    padding-right: 0;
     overflow: hidden;
 }
 
@@ -4182,7 +4183,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .crew-balance-card {
     flex-direction: column;
-    justify-content: space-between;
+    justify-content: flex-start;
     overflow: hidden;
     background-color: var(--zse-surface-1);
     border-width: 1px 1px 1px 3px;
@@ -4192,6 +4193,11 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     border-left-color: var(--zse-amber);
     border-radius: var(--zse-radius-xs);
     padding: 6px 9px;
+}
+
+.crew-balance-card > .module-card-top {
+    flex-shrink: 0;
+    margin-bottom: 4px;
 }
 
 
