@@ -1,4 +1,5 @@
 using UnityEngine;
+using ZSE.Core.Simulation;
 
 namespace ZSE.Game.Runtime
 {
@@ -6,6 +7,7 @@ namespace ZSE.Game.Runtime
     /// Grounds killed Humanoid (and procedural-fallback) enemy corpses onto the real surface beneath them
     /// (asphalt, sidewalks, stairs, interior floors, terrain slopes) via zero-GC raycasts in LateUpdate.
     /// Compensates for Unity Humanoid clips with locked root Y (which otherwise leave fallen bodies floating ~0.8–1.0m above ground; BUG-017).
+    /// Also gates downward sink by slope-relative pose flatness (Issue #267) so upright/kneeling frames are never buried into floors.
     /// Zero static mutable state (Unity 6.7 LTS UAL0010/UAL0013 compliant).
     /// </summary>
     internal static class EnemyCorpseGroundingHelper
@@ -85,6 +87,30 @@ namespace ZSE.Game.Runtime
             float fallDurationSeconds,
             RaycastHit[] hitBuffer)
         {
+            ApplyDeadCorpseGrounding(
+                root,
+                visualRoot,
+                animator,
+                initialVisualLocalPos,
+                fallElapsedSeconds,
+                fallDurationSeconds,
+                hitBuffer,
+                forceProceduralTip: false,
+                out _);
+        }
+
+        public static void ApplyDeadCorpseGrounding(
+            Transform root,
+            Transform visualRoot,
+            Animator animator,
+            Vector3 initialVisualLocalPos,
+            float fallElapsedSeconds,
+            float fallDurationSeconds,
+            RaycastHit[] hitBuffer,
+            bool forceProceduralTip,
+            out float poseFlatness01)
+        {
+            poseFlatness01 = 1f;
             if (root == null || visualRoot == null)
             {
                 return;
@@ -93,9 +119,10 @@ namespace ZSE.Game.Runtime
             float rawProgress = fallDurationSeconds > 0.01f
                 ? Mathf.Clamp01(fallElapsedSeconds / fallDurationSeconds)
                 : 1f;
-            float eased = rawProgress * rawProgress * (3f - 2f * rawProgress);
+            float eased = forceProceduralTip ? 1f : (rawProgress * rawProgress * (3f - 2f * rawProgress));
 
-            bool hasHumanoid = animator != null && animator.isActiveAndEnabled &&
+            bool hasHumanoid = !forceProceduralTip &&
+                               animator != null && animator.isActiveAndEnabled &&
                                animator.avatar != null && animator.avatar.isValid && animator.avatar.isHuman;
 
             Vector3 sampleOrigin = root.position;
@@ -135,7 +162,6 @@ namespace ZSE.Game.Runtime
             if (hasHumanoid && hipsBone != null)
             {
                 // Remove our previous frame's local position/rotation offsets to inspect the raw animated death pose
-                Vector3 prevAppliedPos = visualRoot.localPosition - initialVisualLocalPos;
                 Quaternion prevAppliedRot = visualRoot.localRotation;
 
                 // Evaluate raw world positions of key body landmarks before our grounding adjustment
@@ -157,6 +183,17 @@ namespace ZSE.Game.Runtime
                     rawFeetW = 0.5f * (rawLF + rawRF);
                 }
 
+                // Issue #267: Measure pose flatness along the ground normal so upright/kneeling frames
+                // (e.g. while the Death clip is transitioning or culled) are never shoved waist-deep into the floor.
+                Vector3 pivotW = root.TransformPoint(initialVisualLocalPos);
+                float hProj = Vector3.Dot(rawHipsW - pivotW, clampedNormal);
+                float cProj = Vector3.Dot(rawChestW - pivotW, clampedNormal);
+                float hdProj = Vector3.Dot(rawHeadW - pivotW, clampedNormal);
+                float fProj = Vector3.Dot(rawFeetW - pivotW, clampedNormal);
+                float normalSpan = Mathf.Max(Mathf.Max(hProj, cProj), Mathf.Max(hdProj, fProj)) -
+                                   Mathf.Min(Mathf.Min(hProj, cProj), Mathf.Min(hdProj, fProj));
+                poseFlatness01 = CorpseGroundingRules.ComputePoseFlatness01(normalSpan);
+
                 // Level out any residual nose-down / hips-up bridge angle in the death clip so head, torso, hips & legs all lie flat!
                 Quaternion poseLevelLocalRot = Quaternion.identity;
                 Vector3 bodySpan = rawHeadW - rawFeetW;
@@ -177,10 +214,10 @@ namespace ZSE.Game.Runtime
                     }
                 }
 
-                Quaternion targetRot = Quaternion.Slerp(Quaternion.identity, localSlopeRot * poseLevelLocalRot, eased);
+                float rotBlend = eased * poseFlatness01;
+                Quaternion targetRot = Quaternion.Slerp(Quaternion.identity, localSlopeRot * poseLevelLocalRot, rotBlend);
 
                 // Ground the torso/hips core (average of hips, chest & feet) solidly onto groundY + CorpseBodyHalfThicknessMeters
-                Vector3 pivotW = root.TransformPoint(initialVisualLocalPos);
                 Quaternion worldRotApplied = root.rotation * targetRot * Quaternion.Inverse(root.rotation);
                 float rotHipsY = (pivotW + worldRotApplied * (rawHipsW - pivotW)).y;
                 float rotChestY = (pivotW + worldRotApplied * (rawChestW - pivotW)).y;
@@ -193,7 +230,8 @@ namespace ZSE.Game.Runtime
                 float referenceY = Mathf.Lerp(coreY, minLandmarkY, 0.25f);
 
                 float desiredY = groundY + CorpseBodyHalfThicknessMeters;
-                float targetDeltaY = Mathf.Clamp(desiredY - referenceY, -1.55f, 0.35f);
+                float rawDeltaY = Mathf.Clamp(desiredY - referenceY, -1.55f, 0.35f);
+                float targetDeltaY = CorpseGroundingRules.ClampVerticalDeltaForPose(rawDeltaY, poseFlatness01);
 
                 Vector3 nextLocalPos = initialVisualLocalPos;
                 nextLocalPos.y += targetDeltaY * eased;
@@ -202,7 +240,8 @@ namespace ZSE.Game.Runtime
             }
             else
             {
-                // Procedural fallback (no Animator): tip horizontal and rest directly on sampled ground surface
+                // Procedural fallback (no Animator or stuck-upright timeout): tip horizontal and rest directly on sampled ground surface
+                poseFlatness01 = 1f;
                 float targetLocalY = (groundY - root.position.y) + CorpseBodyHalfThicknessMeters;
                 Vector3 nextLocalPos = initialVisualLocalPos;
                 nextLocalPos.y = Mathf.Lerp(initialVisualLocalPos.y, targetLocalY, eased);

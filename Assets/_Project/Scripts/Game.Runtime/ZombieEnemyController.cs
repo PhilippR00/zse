@@ -104,7 +104,9 @@ namespace ZSE.Game.Runtime
         private const float MaxSurfaceBaseOffsetMeters = 1.35f;
         private bool _isDeadCorpseSettling;
         private float _deadCorpseElapsed;
-        private const float DeadCorpseFallDuration = 0.72f;
+        private Animator _cullingTrackedAnimator;
+        private AnimatorCullingMode _initialAnimatorCullingMode = AnimatorCullingMode.CullUpdateTransforms;
+        private const float DeadCorpseFallDuration = CorpseGroundingRules.DefaultFallDurationSeconds;
         private byte _animEventSeq;
         private byte _lastAnimEventKind;
         private byte _lastAppliedClientEventSeq;
@@ -428,6 +430,9 @@ namespace ZSE.Game.Runtime
             _lastAudioAiState = EnemyAiState.IdlePatrol;
             _surfaceProbe.Reset();
             NotifyAudioEntityRemoved();
+            _isDeadCorpseSettling = false;
+            _deadCorpseElapsed = 0f;
+            RestoreAnimatorCullingMode();
             _wanderingPackIndex = -1;
             _wanderingMemberSlot = -1;
             gameObject.SetActive(false);
@@ -436,6 +441,7 @@ namespace ZSE.Game.Runtime
         public NavMeshAgent NavAgent => _agent;
         public bool IsClientReplicaOnly => _isClientReplicaOnly;
         public float DeadCorpseElapsed => _deadCorpseElapsed;
+        public bool IsDeadCorpseSettling => _isDeadCorpseSettling;
         public bool IsAlive => (!IsAuthority || _isClientReplicaOnly) ? !_clientReplicatedDead : (_state != null && !_state.IsDead);
         public Vector3 WorldPosition => transform.position;
         public Collider HeadCollider => _headHitboxCollider;
@@ -534,6 +540,7 @@ namespace ZSE.Game.Runtime
             if (_animator != null)
             {
                 _animator.applyRootMotion = false;
+                CaptureAnimatorCullingModeIfNeeded();
                 CacheOptionalAnimatorParametersAndClips();
                 EnsureAnimatorIkRelay();
                 ResolveHeadBone();
@@ -1071,6 +1078,7 @@ namespace ZSE.Game.Runtime
             _smoothedPelvisOffset = 0f;
             _isDeadCorpseSettling = false;
             _deadCorpseElapsed = 0f;
+            RestoreAnimatorCullingMode();
             _previousYawDegrees = _spawnRotation.eulerAngles.y;
             ComputeDeterministicGaitIdentity();
             if (HasActiveAnimator)
@@ -1830,6 +1838,36 @@ namespace ZSE.Game.Runtime
             return targetPos.y;
         }
 
+        private void CaptureAnimatorCullingModeIfNeeded()
+        {
+            if (_animator == null || _cullingTrackedAnimator == _animator)
+            {
+                return;
+            }
+
+            _cullingTrackedAnimator = _animator;
+            _initialAnimatorCullingMode = _animator.cullingMode;
+        }
+
+        private void SetAnimatorAlwaysAnimateForDeath()
+        {
+            if (_animator == null)
+            {
+                return;
+            }
+
+            CaptureAnimatorCullingModeIfNeeded();
+            _animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+        }
+
+        private void RestoreAnimatorCullingMode()
+        {
+            if (_cullingTrackedAnimator != null)
+            {
+                _cullingTrackedAnimator.cullingMode = _initialAnimatorCullingMode;
+            }
+        }
+
         private void EnableSkinnedMeshOffscreenBounds()
         {
             if (_visualRenderers == null)
@@ -1881,6 +1919,7 @@ namespace ZSE.Game.Runtime
             _isScreamingAnimActive = false;
             _isChargingAnimActive = false;
             EnableSkinnedMeshOffscreenBounds();
+            SetAnimatorAlwaysAnimateForDeath();
 
             ResolveProceduralAudio()?.PlayWorldZombieVocal(_enemyId, _archetype, ZombieVocalKind.Death, transform.position, IsNightNow(), 1f, transform);
 
@@ -1898,7 +1937,10 @@ namespace ZSE.Game.Runtime
             {
                 EnemyCorpseGroundingHelper.ApplyDeadCorpseGrounding(
                     transform, _visualRoot, null, _initialVisualLocalPos,
-                    DeadCorpseFallDuration, DeadCorpseFallDuration, _ikFootHitsBuffer);
+                    DeadCorpseFallDuration, DeadCorpseFallDuration, _ikFootHitsBuffer,
+                    forceProceduralTip: true, out _);
+                _isDeadCorpseSettling = false;
+                RestoreAnimatorCullingMode();
             }
 
             _facialController?.SetCombatState(false, false, false, false, false, isDead: true);
@@ -1929,24 +1971,51 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
+            // Issue #267: Always advance dead-corpse lifetime even after grounding settles so
+            // LargeMapWorldRuntime.RecycleStaleDeadDynamicZombies and Co-op priority decay keep working.
+            _deadCorpseElapsed += Time.deltaTime;
+
             if (!_isDeadCorpseSettling || _visualRoot == null)
             {
                 return;
             }
 
-            _deadCorpseElapsed += Time.deltaTime;
-            float settleElapsed = HasActiveAnimator ? Mathf.Max(0f, _deadCorpseElapsed - 0.55f) : DeadCorpseFallDuration;
+            bool hasActiveAnim = HasActiveAnimator;
+            float settleElapsed = hasActiveAnim
+                ? Mathf.Max(0f, _deadCorpseElapsed - CorpseGroundingRules.DefaultSettleDelaySeconds)
+                : DeadCorpseFallDuration;
             EnemyCorpseGroundingHelper.ApplyDeadCorpseGrounding(
                 transform,
                 _visualRoot,
-                HasActiveAnimator ? _animator : null,
+                hasActiveAnim ? _animator : null,
                 _initialVisualLocalPos,
                 settleElapsed,
                 DeadCorpseFallDuration,
-                _ikFootHitsBuffer);
-            if (!HasActiveAnimator || settleElapsed >= DeadCorpseFallDuration + 0.15f)
+                _ikFootHitsBuffer,
+                forceProceduralTip: false,
+                out float poseFlatness01);
+            if (CorpseGroundingRules.ShouldFinishSettling(
+                    hasActiveAnim,
+                    _deadCorpseElapsed,
+                    poseFlatness01,
+                    out bool shouldForceProceduralTip))
             {
+                if (shouldForceProceduralTip)
+                {
+                    EnemyCorpseGroundingHelper.ApplyDeadCorpseGrounding(
+                        transform,
+                        _visualRoot,
+                        null,
+                        _initialVisualLocalPos,
+                        DeadCorpseFallDuration,
+                        DeadCorpseFallDuration,
+                        _ikFootHitsBuffer,
+                        forceProceduralTip: true,
+                        out _);
+                }
+
                 _isDeadCorpseSettling = false;
+                RestoreAnimatorCullingMode();
             }
         }
 
@@ -2676,6 +2745,14 @@ namespace ZSE.Game.Runtime
             else if (!isDead && _clientReplicatedDead)
             {
                 _clientReplicatedDead = false;
+                _isDeadCorpseSettling = false;
+                _deadCorpseElapsed = 0f;
+                RestoreAnimatorCullingMode();
+                if (_visualRoot != null)
+                {
+                    _visualRoot.localPosition = _initialVisualLocalPos;
+                    _visualRoot.localRotation = Quaternion.identity;
+                }
                 _pendingBodyFallTimer = -1f;
                 _attackFacialPulseTimer = 0f;
                 _replicaScreamPulseTimer = 0f;
