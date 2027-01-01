@@ -302,7 +302,11 @@ namespace ZSE.Game.Runtime
             sumHeader.Add(sumPill);
             summaryCard.Add(sumHeader);
 
-            var sumList = new VisualElement();
+            var sumList = new ScrollView(ScrollViewMode.Vertical)
+            {
+                verticalScrollerVisibility = ScrollerVisibility.Auto,
+                horizontalScrollerVisibility = ScrollerVisibility.Hidden
+            };
             sumList.AddToClassList("crew-summary-list");
             if (activeCount == 0)
             {

@@ -4102,9 +4102,9 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     margin-bottom: 5px;
     flex-grow: 0;
     flex-shrink: 0;
-    flex-basis: 132px;
-    min-height: 132px;
-    height: 132px;
+    flex-basis: 136px;
+    min-height: 136px;
+    height: 136px;
 }
 
 .crew-bottom-dock .crew-card-live {
@@ -4130,19 +4130,32 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     white-space: normal;
 }
 
+.crew-bottom-dock .crew-card-actions {
+    flex-shrink: 0;
+    min-height: 28px;
+    padding-top: 4px;
+    align-items: center;
+}
+
 .crew-bottom-dock .crew-action-btn {
     height: 26px;
     font-size: 11px;
 }
 
 .crew-bottom-dock .crew-summary-list {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    min-height: 0;
     margin-top: 2px;
+    margin-bottom: 4px;
+    padding-right: 4px;
     overflow: hidden;
 }
 
 .crew-bottom-dock .crew-summary-line {
     font-size: 11px;
-    margin-bottom: 1px;
+    margin-bottom: 2px;
 }
 
 .crew-portrait-frame {

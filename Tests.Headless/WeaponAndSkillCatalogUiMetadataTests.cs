@@ -205,6 +205,15 @@ namespace ZSE.Tests.Headless
                 .EvaluateDeployment("sector_01_lindenstrasse", new ProfileSaveRecord { VehicleUnlocked = false }, isInfectedInHub: true);
             Assert.That(quarantine.CanDeploy, Is.False);
             Assert.That(quarantine.ReasonMessageDe, Does.Contain("Medbay").And.Not.Contain("Sanitätsstation"));
+
+            ItemsAndLoadoutsConfig itemsDefault = ItemsAndLoadoutsConfig.Default();
+            ItemsAndLoadoutsConfig itemsJson = ItemsAndLoadoutsConfig.FromData(
+                JsonSerializer.Deserialize<ItemsAndLoadoutsConfigData>(
+                    File.ReadAllText(GetDataPath("items_and_loadouts.json")), JsonOptions));
+            Assert.That(itemsDefault.TryGetItem("loot_med_supplies", out ItemDefinition medSuppliesDefault), Is.True);
+            Assert.That(itemsJson.TryGetItem("loot_med_supplies", out ItemDefinition medSuppliesJson), Is.True);
+            Assert.That(medSuppliesDefault.Description, Does.Contain("Medbay-Ausbau").And.Not.Contain("Sanitätsstation"));
+            Assert.That(medSuppliesJson.Description, Is.EqualTo(medSuppliesDefault.Description));
         }
     }
 }
