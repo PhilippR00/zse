@@ -216,14 +216,23 @@ namespace ZSE.Tests.PlayMode
             Assert.That(session.Profile.EquippedSlot1Attachments & WeaponAttachmentFlags.Scope3x, Is.EqualTo(WeaponAttachmentFlags.Scope3x));
             Assert.That(session.Profile.EquippedSlot2Attachments & WeaponAttachmentFlags.Scope3x, Is.EqualTo(WeaponAttachmentFlags.None));
 
-            // Deploy tab summary must list BOTH equipped firearms when two firearms are equipped (#201)
+            // Deploy tab no longer shows the removed loadout-readiness box (#265),
+            // and both equipped firearms remain selected across tab switches (#201).
             ui.SelectTab(HubBunkerTab.Deploy, notify: false);
             for (int i = 0; i < 2; i++) simulate.FrameUpdate();
-            string deploySummary = rootVisualElement.Q<Label>("deploy-loadout-summary")?.text ?? string.Empty;
-            Assert.That(deploySummary, Does.Contain("5.56 Karabiner"));
-            Assert.That(deploySummary, Does.Contain("9mm Maschinenpistole"));
+            Assert.That(rootVisualElement.Q("deploy-loadout-summary"), Is.Null, "#265: deploy-loadout-summary must be removed.");
+            Assert.That(rootVisualElement.Q("deploy-loadout-badges"), Is.Null, "#265: deploy-loadout-badges must be removed.");
+            Assert.That(rootVisualElement.Q("deploy-edit-loadout-button"), Is.Null, "#265: deploy-edit-loadout-button must be removed.");
+            Assert.That(rootVisualElement.Q(className: "dossier-loadout-box"), Is.Null, "#265: dossier-loadout-box must be removed.");
+            LoadoutSelection duringDeploy = ui.GetSelectedLoadout();
+            Assert.That(duringDeploy.TakeSlot1, Is.True);
+            Assert.That(duringDeploy.TakeSlot2, Is.True);
+            Assert.That(session.Profile.SelectedSlot1WeaponId, Is.EqualTo("gun_carbine_556"));
+            Assert.That(session.Profile.SelectedSlot2WeaponId, Is.EqualTo("gun_smg_9mm"));
             ui.SelectTab(HubBunkerTab.Loadout, notify: false);
             for (int i = 0; i < 2; i++) simulate.FrameUpdate();
+            Assert.That(rootVisualElement.Q<Label>("loadout-melee-title").text, Is.EqualTo("5.56 Karabiner"));
+            Assert.That(rootVisualElement.Q<Label>("loadout-firearm-title").text, Is.EqualTo("9mm Maschinenpistole"));
 
             // Dual melee stays visible across SetSelectedLoadout echo (TakeFirearm=false must NOT clear Slot 2)
             DragStashCardToSlot("stash-item-melee_crowbar", "loadout-melee-drop-slot");

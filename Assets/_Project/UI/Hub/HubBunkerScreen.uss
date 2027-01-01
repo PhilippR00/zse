@@ -668,13 +668,6 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     margin-top: 2px;
 }
 
-.mini-ghost-btn {
-    height: 26px;
-    font-size: 11px;
-    padding-left: 8px;
-    padding-right: 8px;
-}
-
 .blocker-banner {
     background-color: var(--zse-red-20);
     border-width: 1px 1px 1px 4px;
@@ -2272,23 +2265,6 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     margin-bottom: 8px;
 }
 
-.dossier-loadout-box {
-    background-color: var(--zse-surface-subtle);
-    border-width: 0 0 0 3px;
-    border-left-color: var(--zse-amber);
-    border-radius: var(--zse-radius-sm);
-    padding: 8px 10px 8px 12px;
-    margin-bottom: 10px;
-}
-
-.dossier-loadout-header {
-    flex-direction: row;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 4px;
-    flex-shrink: 0;
-}
-
 .deploy-cta-btn {
     height: 50px;
     font-size: 16px;
@@ -2378,13 +2354,6 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 /* ============================================================================
    04. TAB 2 · AUSRÜSTUNG (STASH, LOADOUT, PAPER-DOLL & MODDING)
    ============================================================================ */
-
-.loadout-summary-text {
-    color: var(--zse-text-primary);
-    font-size: 12px;
-    -unity-font-style: bold;
-    white-space: normal;
-}
 
 .loadout-col-left {
     width: 28.5%;
@@ -6875,12 +6844,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .deploy-dossier-column .dossier-tod-row {
     padding: 6px 10px;
-    margin-bottom: 6px;
-}
-
-.deploy-dossier-column .dossier-loadout-box {
-    padding: 6px 10px;
-    margin-bottom: 4px;
+    margin-bottom: 0;
 }
 
 .deploy-dossier-column .blocker-banner {

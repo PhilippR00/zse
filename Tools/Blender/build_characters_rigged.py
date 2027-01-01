@@ -807,7 +807,6 @@ def build_survivor_hub_rigged(out_dir, tex_dir, preview_dir=None):
     # 3. Fit curated GearKit assets onto jacket/body (0% lapel/strap clipping!)
     pack_obj, harness_obj, pack_bounds = gearkit.fit_survival_pack_to_character(jacket_outer, rig)
     beanie_obj = gearkit.fit_beanie_to_character(body_ref, rig)
-    patches_obj = gearkit.fit_coop_patches_to_character(jacket_outer, rig)
 
     # 4. Budget-tuned LOD0 decimation (0% front-face decimation, delimit MATERIAL!) -> 14,000-19,000 tris total
     _v3_decimate_to_tris(jacket_outer, 1680, delimit_uv=False)
@@ -817,7 +816,11 @@ def build_survivor_hub_rigged(out_dir, tex_dir, preview_dir=None):
     _v3_decimate_to_tris(pack_obj, 1960, delimit_uv=False)
     _v3_decimate_to_tris(harness_obj, 840, delimit_uv=False)
     _v3_decimate_to_tris(beanie_obj, 980, delimit_uv=False)
-    _v3_decimate_to_tris(patches_obj, 480, delimit_uv=False)
+
+    # Fit shoulder patches AFTER jacket decimation so they conform to the final shipped sleeves.
+    # Keep ZSE_Gear_CoopPatch un-decimated: Collapse Decimate with delimit=MATERIAL destroys border/chevron (#266).
+    bpy.context.view_layer.update()
+    patches_obj = gearkit.fit_coop_patches_to_character(jacket_outer, rig)
 
     # Refresh clean weights onto decimated wearable gear
     gearkit.bind_multi_bone_weights(jacket_outer, body_ref, rig, smooth_iters=2, smooth_factor=0.35)

@@ -524,46 +524,6 @@ namespace ZSE.Game.Runtime
                     : "Kühles Spätherbst-Licht · klare Sichtlinien in der Vorstadt";
             }
 
-            if (_deployLoadoutSummary != null)
-            {
-                _deployLoadoutSummary.text = BuildLoadoutSummaryText();
-            }
-
-            if (_deployLoadoutBadges != null)
-            {
-                _deployLoadoutBadges.Clear();
-                PlayerProfileState loadProfile = _session != null ? _session.Profile : null;
-                WeaponAttachmentFlags eqMods = WeaponAttachmentFlags.None;
-                bool hasAnyEquippedGun = false;
-                if (loadProfile != null)
-                {
-                    WeaponCatalogConfig dWCat = _session != null ? _session.WeaponCatalog : WeaponCatalogConfig.Default();
-                    string s1 = loadProfile.SelectedSlot1WeaponId;
-                    string s2 = loadProfile.SelectedSlot2WeaponId;
-                    bool s1Gun = _takeMelee && !string.IsNullOrWhiteSpace(s1) && loadProfile.Stash.GetCount(s1) > 0 && dWCat.TryGetWeapon(s1, out WeaponDefinition wd1) && wd1.Slot == ActiveWeaponSlot.Firearm;
-                    bool sameGun = s1Gun && string.Equals(s1, s2, StringComparison.Ordinal);
-                    bool s2Gun = _takeFirearm && !string.IsNullOrWhiteSpace(s2) && loadProfile.Stash.GetCount(s2) >= (sameGun ? 2 : 1) && dWCat.TryGetWeapon(s2, out WeaponDefinition wd2) && wd2.Slot == ActiveWeaponSlot.Firearm;
-                    hasAnyEquippedGun = s1Gun || s2Gun;
-                    if (s1Gun) eqMods |= loadProfile.EquippedSlot1Attachments;
-                    if (s2Gun) eqMods |= loadProfile.EquippedSlot2Attachments;
-                }
-
-                if (eqMods != WeaponAttachmentFlags.None)
-                {
-                    AddDeployModBadge(_deployLoadoutBadges, WeaponAttachmentFlags.Suppressor, eqMods, "SD");
-                    AddDeployModBadge(_deployLoadoutBadges, WeaponAttachmentFlags.Optic, eqMods, "OPT");
-                    AddDeployModBadge(_deployLoadoutBadges, WeaponAttachmentFlags.ExtendedMagazine, eqMods, "MAG");
-                    AddDeployModBadge(_deployLoadoutBadges, WeaponAttachmentFlags.TacticalLight, eqMods, "LGT");
-                }
-                else if (hasAnyEquippedGun)
-                {
-                    var stdChip = new Label("SERIE");
-                    stdChip.AddToClassList("item-status-tag");
-                    _deployLoadoutBadges.Add(stdChip);
-                }
-                SetVisible(_deployLoadoutBadges, _deployLoadoutBadges.childCount > 0);
-            }
-
             bool isCoopClient = _coopLobbyState != null && _coopLobbyState.IsClient;
             bool isCoopHost = _coopLobbyState != null && _coopLobbyState.IsHost;
             CoopStartCheck coopCheck = isCoopHost
@@ -956,75 +916,6 @@ namespace ZSE.Game.Runtime
             }
 
             return "AKTIV";
-        }
-
-        private static void AddDeployModBadge(VisualElement parent, WeaponAttachmentFlags flag, WeaponAttachmentFlags activeFlags, string label)
-        {
-            if ((activeFlags & flag) == 0)
-            {
-                return;
-            }
-
-            var tag = new Label("[" + label + "]");
-            tag.AddToClassList("item-status-tag");
-            tag.AddToClassList("item-status-equipped");
-            parent.Add(tag);
-        }
-
-        private string BuildLoadoutSummaryText()
-        {
-            ItemsAndLoadoutsConfig cfg = _session != null ? _session.Config : ItemsAndLoadoutsConfig.Default();
-            PlayerProfileState profile = _session != null ? _session.Profile : null;
-            var parts = new List<string>(5);
-
-            string slot1Id = profile != null ? profile.SelectedSlot1WeaponId : cfg.MeleeWeaponId;
-            string slot2Id = profile != null ? profile.SelectedSlot2WeaponId : cfg.FirearmWeaponId;
-            string ammoId = profile != null ? profile.SelectedAmmoItemId : cfg.AmmoItemId;
-
-            bool hasSlot1 = _takeMelee && !string.IsNullOrWhiteSpace(slot1Id) && (profile == null || profile.Stash.GetCount(slot1Id) > 0);
-            bool sameWeapon = hasSlot1 && string.Equals(slot1Id, slot2Id, StringComparison.Ordinal);
-            bool hasSlot2 = _takeFirearm && !string.IsNullOrWhiteSpace(slot2Id) && (profile == null || profile.Stash.GetCount(slot2Id) >= (sameWeapon ? 2 : 1));
-
-            if (hasSlot1)
-            {
-                parts.Add(WeaponUiFormatter.GetWeaponDisplayName(slot1Id, cfg));
-            }
-
-            if (hasSlot2)
-            {
-                parts.Add(WeaponUiFormatter.GetWeaponDisplayName(slot2Id, cfg));
-            }
-
-            if (profile != null && profile.HasPackedHubLoadoutItems)
-            {
-                int packedAmmo = profile.GetTotalPackedLoadoutCount(ammoId);
-                if (packedAmmo > 0)
-                {
-                    parts.Add(string.Format(CultureInfo.InvariantCulture, "{0} Schuss", packedAmmo));
-                }
-
-                int bpItems = profile.LoadoutBackpackGrid.EntryCount;
-                float bpWeightKg = profile.LoadoutBackpackGrid.ComputeTotalWeightKg(cfg, _session != null ? _session.WeaponCatalog : null);
-                int secItems = profile.LoadoutSecureGrid.EntryCount;
-                int secMax = profile.LoadoutSecureGrid.MaxEntries > 0
-                    ? profile.LoadoutSecureGrid.MaxEntries
-                    : Math.Max(1, profile.SecureContainerCapacity);
-                if (bpItems > 0)
-                {
-                    parts.Add(string.Format(CultureInfo.InvariantCulture, "Rucksack: {0} Posten ({1:0.0} kg)", bpItems, bpWeightKg));
-                }
-                if (secItems > 0)
-                {
-                    parts.Add(string.Format(CultureInfo.InvariantCulture, "Secure: {0}/{1}", secItems, secMax));
-                }
-            }
-            else
-            {
-                if (_ammoCount > 0) parts.Add(string.Format(CultureInfo.InvariantCulture, "{0} Schuss", _ammoCount));
-                if (_secureAntidote) parts.Add("Secure: Gegenmittel");
-            }
-
-            return parts.Count > 0 ? string.Join(" · ", parts) : "Unbewaffnet (Nur Basis-Ausrüstung)";
         }
 
     }

@@ -2483,4 +2483,103 @@ namespace ZSE.Core.Simulation
             return _chargeLockedTargetPosition;
         }
     }
+
+    /// <summary>
+    /// Issue #267: Pure, deterministic rules governing dead-enemy corpse grounding and recycling.
+    /// Prevents upright/kneeling skeletons from being shoved waist-deep into ground slabs before the
+    /// Death clip finishes (or when Animator bone updates lag/cull), guarantees stale corpses finish
+    /// settling via procedural tip fallback, and keeps recycling thresholds shared across Solo &amp; Co-op.
+    /// </summary>
+    public static class CorpseGroundingRules
+    {
+        public const float DefaultSettleDelaySeconds = 0.55f;
+        public const float DefaultFallDurationSeconds = 0.72f;
+        public const float DefaultMinCompleteSeconds = 2.15f;
+        public const float DefaultMaxSettleTimeoutSeconds = 2.80f;
+        public const float FlatPoseNormalSpanMeters = 0.35f;
+        public const float UprightPoseNormalSpanMeters = 0.75f;
+        public const float MaxUprightSinkAllowanceMeters = 0.05f;
+        public const float SettledFlatnessThreshold = 0.90f;
+        public const float ForceTipFlatnessThreshold = 0.65f;
+
+        public static float ComputePoseFlatness01(float normalSpanMeters)
+        {
+            if (!SimMath.IsFinite(normalSpanMeters))
+            {
+                return 0f;
+            }
+
+            if (normalSpanMeters <= FlatPoseNormalSpanMeters)
+            {
+                return 1f;
+            }
+
+            if (normalSpanMeters >= UprightPoseNormalSpanMeters)
+            {
+                return 0f;
+            }
+
+            return (UprightPoseNormalSpanMeters - normalSpanMeters) /
+                   (UprightPoseNormalSpanMeters - FlatPoseNormalSpanMeters);
+        }
+
+        public static float ClampVerticalDeltaForPose(float rawTargetDeltaY, float poseFlatness01)
+        {
+            if (!SimMath.IsFinite(rawTargetDeltaY))
+            {
+                return 0f;
+            }
+
+            if (rawTargetDeltaY >= -MaxUprightSinkAllowanceMeters)
+            {
+                return rawTargetDeltaY;
+            }
+
+            float flatness = SimMath.ClampFinite(poseFlatness01, 0f, 1f, 0f);
+            return -MaxUprightSinkAllowanceMeters +
+                   ((rawTargetDeltaY + MaxUprightSinkAllowanceMeters) * flatness);
+        }
+
+        public static bool ShouldFinishSettling(
+            bool hasActiveAnimator,
+            float deadElapsedSeconds,
+            float poseFlatness01,
+            out bool shouldForceProceduralTip)
+        {
+            shouldForceProceduralTip = false;
+            if (!hasActiveAnimator)
+            {
+                return true;
+            }
+
+            float flatness = SimMath.ClampFinite(poseFlatness01, 0f, 1f, 0f);
+            if (deadElapsedSeconds >= DefaultMinCompleteSeconds && flatness >= SettledFlatnessThreshold)
+            {
+                return true;
+            }
+
+            if (deadElapsedSeconds >= DefaultMaxSettleTimeoutSeconds)
+            {
+                shouldForceProceduralTip = flatness < ForceTipFlatnessThreshold;
+                return true;
+            }
+
+            return false;
+        }
+
+        public static bool ShouldRecycleDeadCorpse(
+            float deadElapsedSeconds,
+            float minRecycleSeconds,
+            float distanceSqToNearestPlayer,
+            float farRecycleDistanceMeters)
+        {
+            if (deadElapsedSeconds >= minRecycleSeconds)
+            {
+                return true;
+            }
+
+            float farSq = farRecycleDistanceMeters * farRecycleDistanceMeters;
+            return distanceSqToNearestPlayer > farSq;
+        }
+    }
 }

@@ -376,6 +376,47 @@ namespace ZSE.Tests.PlayMode
             }
         }
 
+        [UnityTest]
+        public IEnumerator Issue265_DeployDossier_RemovesLoadoutReadinessBox_AndKeepsMapInfo()
+        {
+            var data = CreateSeededSession();
+            HubBunkerUiController ui = SetupHubUi(out PanelRenderer panelRenderer);
+            yield return null;
+            SetPanelRenderer(panelRenderer);
+            simulate.FrameUpdate();
+
+            ui.SetMainMenuVisible(false);
+            ui.ApplyState(data.catalog, data.session, data.sectorsCfg, data.bunkerCfg.GetHubTreatmentCostCredits(1), data.tradersCfg, data.bunkerCfg, data.csCfg);
+            for (int i = 0; i < 3; i++) simulate.FrameUpdate();
+
+            simulate.Click(rootVisualElement.Q<Button>("tab-deploy"));
+            for (int i = 0; i < 2; i++) simulate.FrameUpdate();
+
+            VisualElement dossierColumn = rootVisualElement.Q(className: "deploy-dossier-column");
+            Assert.That(dossierColumn, Is.Not.Null, "#265: deploy-dossier-column must remain.");
+            Assert.That(dossierColumn.Q("deploy-edit-loadout-button"), Is.Null, "#265: deploy-edit-loadout-button must be removed.");
+            Assert.That(dossierColumn.Q("deploy-loadout-summary"), Is.Null, "#265: deploy-loadout-summary must be removed.");
+            Assert.That(dossierColumn.Q("deploy-loadout-badges"), Is.Null, "#265: deploy-loadout-badges must be removed.");
+            Assert.That(dossierColumn.Q(className: "dossier-loadout-box"), Is.Null, "#265: dossier-loadout-box must be removed.");
+            Assert.That(dossierColumn.Q(className: "dossier-loadout-header"), Is.Null, "#265: dossier-loadout-header must be removed.");
+
+            List<Label> dossierLabels = dossierColumn.Query<Label>().ToList();
+            for (int i = 0; i < dossierLabels.Count; i++)
+            {
+                string txt = dossierLabels[i].text ?? string.Empty;
+                Assert.That(txt.IndexOf("LOADOUT-BEREITSCHAFT", StringComparison.OrdinalIgnoreCase), Is.LessThan(0),
+                    $"#265: Legacy 'LOADOUT-BEREITSCHAFT' label found: '{txt}'.");
+            }
+
+            Assert.That(dossierColumn.Q<Label>("deploy-sector-name"), Is.Not.Null);
+            Assert.That(dossierColumn.Q<Label>("deploy-tempo-value"), Is.Not.Null);
+            Assert.That(dossierColumn.Q<Label>("deploy-access-value"), Is.Not.Null);
+            Assert.That(dossierColumn.Q<Label>("deploy-loot-value"), Is.Not.Null);
+            Assert.That(dossierColumn.Q<Label>("deploy-exfil-value"), Is.Not.Null);
+            Assert.That(dossierColumn.Q<Button>("deploy-timeofday-button"), Is.Not.Null);
+            Assert.That(dossierColumn.Q<Button>("deploy-start-raid-button"), Is.Not.Null);
+        }
+
         private void AssertFirearmsLegendFilter(string filterBtnName, VisualElement legendBar, params IReadOnlyList<string>[] weaponGroups)
         {
             Button btn = rootVisualElement.Q<Button>(filterBtnName);

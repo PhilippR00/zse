@@ -171,7 +171,7 @@
                         </ui:VisualElement>
                     </ui:VisualElement>
 
-                    <!-- Right: Sector Dossier & Deployment Readiness -->
+                    <!-- Right: Sector Dossier -->
                     <ui:VisualElement class="deploy-dossier-column glass-panel">
                         <ui:ScrollView name="deploy-dossier-scroll" class="deploy-dossier-scroll" vertical-scroller-visibility="Auto" horizontal-scroller-visibility="Hidden">
                         <ui:VisualElement class="dossier-header">
@@ -245,16 +245,6 @@
                                 <ui:Label name="deploy-tod-hint" text="Gute Sicht · ruhige Herbst-Atmosphäre" class="tod-sub" />
                             </ui:VisualElement>
                             <ui:Button name="deploy-timeofday-button" text="SPÄTHERBST-TAG" class="toggle-button toggle-day" />
-                        </ui:VisualElement>
-
-                        <!-- Compact Loadout Readiness -->
-                        <ui:VisualElement class="dossier-loadout-box">
-                            <ui:VisualElement class="dossier-loadout-header">
-                                <ui:Label text="LOADOUT-BEREITSCHAFT" class="micro-label" />
-                                <ui:Button name="deploy-edit-loadout-button" text="AUSRÜSTUNG →" class="ghost-button mini-ghost-btn" />
-                            </ui:VisualElement>
-                            <ui:Label name="deploy-loadout-summary" text="Brechstange · 9mm Pistole · 24 Schuss · Secure: Gegenmittel" class="loadout-summary-text" />
-                            <ui:VisualElement name="deploy-loadout-badges" class="filter-chip-row" />
                         </ui:VisualElement>
                         </ui:ScrollView>
 

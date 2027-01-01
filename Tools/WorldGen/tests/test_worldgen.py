@@ -2388,6 +2388,29 @@ class TestWorldGenPipeline(unittest.TestCase):
             for jp in sorted(bdir.glob("building_*.json")):
                 self.assertEqual(vf.validate_building(jp), 0, f"Floorplan validation failed: {jp}")
 
+    def test_survivor_coop_patch_winding_and_no_destructive_decimate_issue266(self):
+        """Regression guard for #266 (Survivor left/right shoulder patch inverted winding, pre-bend collapse & decimation)."""
+        blender_dir = REPO_ROOT / "Tools" / "Blender"
+        gearkit_src = (blender_dir / "char_v3_gearkit.py").read_text(encoding="utf-8")
+        chars_src = (blender_dir / "build_characters_rigged.py").read_text(encoding="utf-8")
+
+        # 1) Right-handed patch basis [patch_x, -patch_n, patch_z] (det = +1); never patch_z.cross(-patch_n)!
+        self.assertIn("patch_x = (-patch_n).cross(patch_z).normalized()", gearkit_src)
+        self.assertNotIn("patch_x = patch_z.cross(-patch_n).normalized()", gearkit_src)
+
+        # 2) Strip pre-bend curvature before computing uniform outward layer_offset so edges never flatten/Z-fight
+        self.assertIn("COOP_PATCH_SLEEVE_RADIUS", gearkit_src)
+        self.assertIn("pre_bend_y = (lx * lx) / (2.0 * COOP_PATCH_SLEEVE_RADIUS)", gearkit_src)
+        self.assertIn("ly_flat = ly - pre_bend_y", gearkit_src)
+        self.assertIn("v.co = rloc + patch_n * layer_offset", gearkit_src)
+
+        # 3) Never run Collapse Decimate on patches_obj (delimit=MATERIAL shreds merrow border & chevron into shards)
+        self.assertNotIn("_v3_decimate_to_tris(patches_obj", chars_src)
+        # Fit patches AFTER jacket_outer decimation so they conform to the shipped sleeve surface
+        dec_idx = chars_src.index("_v3_decimate_to_tris(jacket_outer, 1680")
+        fit_idx = chars_src.index("patches_obj = gearkit.fit_coop_patches_to_character(jacket_outer, rig)")
+        self.assertGreater(fit_idx, dec_idx)
+
 
 if __name__ == "__main__":
     unittest.main()

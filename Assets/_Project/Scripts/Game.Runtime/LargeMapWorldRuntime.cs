@@ -3443,8 +3443,6 @@ namespace ZSE.Game.Runtime
 
         private void RecycleStaleDeadDynamicZombies(RaidGameCoordinator coordinator)
         {
-            float farSq = DeadCorpseFarRecycleDistanceMeters * DeadCorpseFarRecycleDistanceMeters;
-
             for (int i = _activeOutdoorRoamers.Count - 1; i >= 0; i--)
             {
                 ZombieEnemyController ctrl = _activeOutdoorRoamers[i];
@@ -3454,7 +3452,7 @@ namespace ZSE.Game.Runtime
                     continue;
                 }
 
-                if (!ctrl.IsAlive && (ctrl.DeadCorpseElapsed >= DeadCorpseRecycleSeconds || ComputeNearestSquadDistanceSqXZ(ctrl.transform.position) > farSq))
+                if (!ctrl.IsAlive && CanRecycleDeadZombie(ctrl))
                 {
                     _activeOutdoorRoamers.RemoveAt(i);
                     ReturnPooledZombie(ctrl, coordinator);
@@ -3470,10 +3468,60 @@ namespace ZSE.Game.Runtime
                     continue;
                 }
 
-                if (!ctrl.IsAlive && (ctrl.DeadCorpseElapsed >= DeadCorpseRecycleSeconds || ComputeNearestSquadDistanceSqXZ(ctrl.transform.position) > farSq))
+                if (!ctrl.IsAlive && CanRecycleDeadZombie(ctrl))
                 {
                     _activeSurgeZombies.RemoveAt(i);
                     ReturnPooledZombie(ctrl, coordinator);
+                }
+            }
+
+            for (int i = _activeWanderingHordeZombies.Count - 1; i >= 0; i--)
+            {
+                ZombieEnemyController ctrl = _activeWanderingHordeZombies[i];
+                if (ctrl == null)
+                {
+                    _activeWanderingHordeZombies.RemoveAt(i);
+                    continue;
+                }
+
+                if (!ctrl.IsAlive && CanRecycleDeadZombie(ctrl))
+                {
+                    if (ctrl.WanderingPackIndex >= 0)
+                    {
+                        _wanderingHordeDirector?.MarkPackMemberDead(ctrl.WanderingPackIndex, ctrl.WanderingMemberSlot);
+                    }
+
+                    _activeWanderingHordeZombies.RemoveAt(i);
+                    ReturnPooledZombie(ctrl, coordinator);
+                }
+            }
+
+            for (int g = 0; g < _exfilGroups.Count; g++)
+            {
+                ExfilGuardGroupState group = _exfilGroups[g];
+                for (int i = group.ActiveZombies.Count - 1; i >= 0; i--)
+                {
+                    ZombieEnemyController ctrl = group.ActiveZombies[i];
+                    if (ctrl == null)
+                    {
+                        group.ActiveZombies.RemoveAt(i);
+                        group.ActiveSlots.RemoveAt(i);
+                        continue;
+                    }
+
+                    if (!ctrl.IsAlive && CanRecycleDeadZombie(ctrl))
+                    {
+                        int slot = group.ActiveSlots[i];
+                        if (slot >= 0 && slot < group.AliveFlags.Length)
+                        {
+                            group.AliveFlags[slot] = false;
+                        }
+
+                        _activeExfilGuardZombies.Remove(ctrl);
+                        ReturnPooledZombie(ctrl, coordinator);
+                        group.ActiveZombies.RemoveAt(i);
+                        group.ActiveSlots.RemoveAt(i);
+                    }
                 }
             }
         }
@@ -3496,9 +3544,11 @@ namespace ZSE.Game.Runtime
 
         private bool CanRecycleDeadZombie(ZombieEnemyController ctrl)
         {
-            float farSq = DeadCorpseFarRecycleDistanceMeters * DeadCorpseFarRecycleDistanceMeters;
-            return ctrl.DeadCorpseElapsed >= DeadCorpseRecycleSeconds ||
-                   ComputeNearestSquadDistanceSqXZ(ctrl.transform.position) > farSq;
+            return CorpseGroundingRules.ShouldRecycleDeadCorpse(
+                ctrl.DeadCorpseElapsed,
+                DeadCorpseRecycleSeconds,
+                ComputeNearestSquadDistanceSqXZ(ctrl.transform.position),
+                DeadCorpseFarRecycleDistanceMeters);
         }
 
         private void RecycleFarthestCalmOutdoorRoamers(int count, RaidGameCoordinator coordinator)
