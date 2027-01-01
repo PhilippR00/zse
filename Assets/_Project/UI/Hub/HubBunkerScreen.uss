@@ -356,7 +356,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 .topbar-profile-copy {
     flex-direction: column;
     margin-right: 8px;
-    max-width: 152px;
+    max-width: 230px;
 }
 
 .topbar-profile-name {
@@ -3559,7 +3559,8 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     width: 34%;
     min-width: 460px;
     max-width: 580px;
-    height: 100%;
+    align-self: flex-start;
+    max-height: 100%;
     flex-direction: column;
     flex-shrink: 0;
     min-height: 0;
@@ -3609,18 +3610,37 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     white-space: nowrap;
 }
 
+.bunker-station-tab-btn:hover {
+    background-color: var(--zse-card-hover-calm);
+    border-color: var(--zse-border-amber-soft);
+    color: var(--zse-text-primary);
+}
+
+.bunker-station-tab-btn.stage-focus-pill-active {
+    background-color: var(--zse-amber-wash-strong);
+    border-color: var(--zse-amber);
+    color: var(--zse-amber-highlight);
+}
+
+.bunker-station-tab-btn.stage-focus-pill-active:hover {
+    background-color: var(--zse-amber-wash-strong);
+    border-color: var(--zse-amber-highlight);
+    color: var(--zse-amber-highlight);
+}
+
 .bunker-station-tab-btn-last { margin-right: 0; }
 
 .bunker-sidebar-scroll {
-    flex-grow: 1;
-    flex-basis: 0;
+    flex-grow: 0;
+    flex-shrink: 1;
+    flex-basis: auto;
     min-height: 0;
 }
 
 .bunker-core-row {
     flex-direction: column;
     flex-grow: 0;
-    margin-bottom: 10px;
+    margin-bottom: 6px;
 }
 
 .bunker-core-row .module-card {
@@ -3628,8 +3648,8 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     flex-basis: auto;
     width: 100%;
     margin-right: 0;
-    margin-bottom: 8px;
-    padding: 12px 14px;
+    margin-bottom: 6px;
+    padding: 9px 12px;
     background-color: var(--zse-card-bg-calm);
     border-top-color: var(--zse-border-subtle-soft);
     border-right-color: var(--zse-border-subtle-soft);
@@ -3700,7 +3720,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 .bunker-station-tiers-detail {
     flex-direction: column;
     margin-top: 2px;
-    margin-bottom: 10px;
+    margin-bottom: 6px;
 }
 
 .bunker-tier-card {
@@ -3708,8 +3728,8 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     flex-basis: auto;
     width: 100%;
     margin-right: 0;
-    margin-bottom: 6px;
-    padding: 9px 12px;
+    margin-bottom: 5px;
+    padding: 7px 11px;
     background-color: var(--zse-surface-subtle);
     border-width: 0 0 0 3px;
     border-left-color: var(--zse-plaster);
@@ -3751,7 +3771,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 .bunker-left-sidebar .vehicle-assembly-panel {
     width: 100%;
     margin-right: 0;
-    padding: 12px 14px;
+    padding: 10px 12px;
     flex-direction: column;
     background-color: var(--zse-card-bg-calm);
     border-width: 1px 1px 1px 3px;
@@ -3765,7 +3785,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     flex-direction: row;
     align-items: flex-start;
     margin-top: 6px;
-    margin-bottom: 10px;
+    margin-bottom: 8px;
 }
 
 .bunker-left-sidebar .vehicle-parts-icon {
@@ -4082,13 +4102,13 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     margin-bottom: 5px;
     flex-grow: 0;
     flex-shrink: 0;
-    flex-basis: 122px;
-    min-height: 122px;
-    height: 122px;
+    flex-basis: 132px;
+    min-height: 132px;
+    height: 132px;
 }
 
 .crew-bottom-dock .crew-card-live {
-    padding: 6px 10px;
+    padding: 5px 10px;
     min-height: 0;
     height: 100%;
     overflow: hidden;
@@ -4122,7 +4142,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .crew-bottom-dock .crew-summary-line {
     font-size: 11px;
-    margin-bottom: 2px;
+    margin-bottom: 1px;
 }
 
 .crew-portrait-frame {
@@ -6653,7 +6673,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 
 .coop-friends-strip-compact .coop-friends-scroll {
     min-height: 20px;
-    max-height: 62px;
+    max-height: 70px;
     flex-grow: 0;
     flex-shrink: 0;
 }

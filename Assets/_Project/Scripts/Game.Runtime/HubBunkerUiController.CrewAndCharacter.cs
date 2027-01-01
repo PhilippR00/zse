@@ -575,13 +575,15 @@ namespace ZSE.Game.Runtime
         private sealed class BonusCardGroup
         {
             public readonly string Title;
+            public readonly bool IsWeaponClass;
             public readonly List<BonusChipEntry> Chips = new List<BonusChipEntry>(4);
             public bool HasSkill;
             public bool HasCrew;
 
-            public BonusCardGroup(string title)
+            public BonusCardGroup(string title, bool isWeaponClass = false)
             {
                 Title = title;
+                IsWeaponClass = isWeaponClass;
             }
         }
 
@@ -632,7 +634,7 @@ namespace ZSE.Game.Runtime
                     string title = colonIdx > 0 ? entry.TextDe.Substring(0, colonIdx).Trim() : "Waffenklasse";
                     string chipsRaw = colonIdx > 0 ? entry.TextDe.Substring(colonIdx + 1).Trim() : (entry.TextDe ?? string.Empty);
 
-                    var weaponGroup = new BonusCardGroup(title)
+                    var weaponGroup = new BonusCardGroup(title, isWeaponClass: true)
                     {
                         HasSkill = hasSkill,
                         HasCrew = hasCrew
@@ -671,9 +673,22 @@ namespace ZSE.Game.Runtime
                 }
             }
 
+            bool weaponGroupHeaderAdded = false;
             for (int g = 0; g < groups.Count; g++)
             {
                 BonusCardGroup group = groups[g];
+                if (group.IsWeaponClass && !weaponGroupHeaderAdded)
+                {
+                    var groupHdr = new Label("WAFFENKLASSE");
+                    groupHdr.AddToClassList("char-bonus-group-header");
+                    if (g == 0)
+                    {
+                        groupHdr.AddToClassList("char-bonus-group-header-first");
+                    }
+                    _charActiveBonusesList.Add(groupHdr);
+                    weaponGroupHeaderAdded = true;
+                }
+
                 var card = new VisualElement();
                 card.AddToClassList("bonus-entry-card");
 
