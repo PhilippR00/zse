@@ -59,6 +59,7 @@
     <Compile Include="OvernightQaFuzzAndStressTests.cs" />
     <Compile Include="HubLoadoutWeaponSlotSwapTests.cs" />
     <Compile Include="WeaponAndSkillCatalogUiMetadataTests.cs" />
+    <Compile Include="SledgehammerBackpackMountTests.cs" />
   </ItemGroup>
 
 </Project>

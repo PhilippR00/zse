@@ -41,6 +41,8 @@ namespace ZSE.Tests.EditMode
             public string fpPrefabName;
             public string worldPrefabName;
             public string iconResourcePath;
+            public List<float> worldBackpackPos = new List<float>();
+            public List<float> worldBackpackEuler = new List<float>();
         }
 
         [Serializable]
@@ -246,6 +248,56 @@ namespace ZSE.Tests.EditMode
                     $"Attachment '{va.itemId}' iconResourcePath '{va.iconResourcePath}' does not match manifest iconOutput '{manAttsById[va.itemId].iconOutput}'.");
                 AssertIconExistsAndMirrored(iconFile, va.itemId);
             }
+        }
+
+        [Test]
+        public void A2_SledgehammerBackpackMount_ClearsPackTopAndMatchesLongMeleeBalance_Issue263()
+        {
+            Assert.That(File.Exists(VisualsDataPath), Is.True, $"Missing {VisualsDataPath}");
+            Assert.That(File.Exists(VisualsResourcesPath), Is.True, $"Missing {VisualsResourcesPath}");
+            Assert.That(File.ReadAllBytes(VisualsResourcesPath), Is.EqualTo(File.ReadAllBytes(VisualsDataPath)),
+                "Resources/Weapons/weapon_visuals.json must remain byte-identical to Data/weapon_visuals.json.");
+
+            VisualsRootDto visuals = JsonUtility.FromJson<VisualsRootDto>(File.ReadAllText(VisualsDataPath));
+            Assert.That(visuals, Is.Not.Null);
+
+            VisualsWeaponDto sledge = null;
+            VisualsWeaponDto fireAxe = null;
+            for (int i = 0; i < visuals.weapons.Count; i++)
+            {
+                VisualsWeaponDto w = visuals.weapons[i];
+                if (w.weaponId == "melee_sledgehammer") sledge = w;
+                else if (w.weaponId == "melee_fire_axe") fireAxe = w;
+            }
+
+            Assert.That(sledge, Is.Not.Null, "Missing melee_sledgehammer entry.");
+            Assert.That(fireAxe, Is.Not.Null, "Missing melee_fire_axe entry.");
+            Assert.That(sledge.worldBackpackPos, Is.Not.Null.And.Count.EqualTo(3));
+            Assert.That(sledge.worldBackpackEuler, Is.Not.Null.And.Count.EqualTo(3));
+            Assert.That(fireAxe.worldBackpackPos, Is.Not.Null.And.Count.EqualTo(3));
+
+            // WP_Sledgehammer origin is centered in the shaft (-0.440..+0.480m), unlike WP_FireAxe (-0.164..+0.696m).
+            // Anchor_Back_Crowbar sits at world Y=1.235m with 5 deg rake (cos 5 deg = 0.9962).
+            const float anchorWorldY = 1.235f;
+            const float cosRake = 0.9961947f;
+            float bpY = sledge.worldBackpackPos[1];
+            float sledgeBottomY = anchorWorldY + (-0.440f + bpY) * cosRake;
+            float sledgeHeadBottomY = anchorWorldY + (0.380f + bpY) * cosRake;
+            float sledgeTopY = anchorWorldY + (0.480f + bpY) * cosRake;
+            float sledgeMidY = 0.5f * (sledgeBottomY + sledgeTopY);
+            float axeMidY = anchorWorldY + (0.5f * (-0.164f + 0.696f) + fireAxe.worldBackpackPos[1]) * cosRake;
+
+            Assert.That(bpY, Is.GreaterThanOrEqualTo(0.04f).And.LessThanOrEqualTo(0.10f),
+                $"Issue #263: melee_sledgehammer worldBackpackPos.y ({bpY:F3}) must be raised to compensate for its centered pivot.");
+            Assert.That(sledge.worldBackpackEuler[1], Is.EqualTo(180f).Within(0.01f));
+            Assert.That(sledgeHeadBottomY, Is.GreaterThan(1.573f),
+                $"Issue #263: sledgehammer head bottom ({sledgeHeadBottomY:F3}m) must clear backpack top (1.573m).");
+            Assert.That(sledgeBottomY, Is.GreaterThan(0.82f),
+                $"Issue #263: sledgehammer butt ({sledgeBottomY:F3}m) must end near hip/jacket bottom, not near knee.");
+            Assert.That(sledgeTopY, Is.LessThan(1.817f),
+                $"Issue #263: sledgehammer top ({sledgeTopY:F3}m) should stay below beanie top (1.817m).");
+            Assert.That(Mathf.Abs(sledgeMidY - axeMidY), Is.LessThan(0.03f),
+                $"Issue #263: sledgehammer midpoint ({sledgeMidY:F3}m) should match fire axe midpoint ({axeMidY:F3}m).");
         }
 
         private static void AssertIconExistsAndMirrored(string iconFile, string ownerId)
