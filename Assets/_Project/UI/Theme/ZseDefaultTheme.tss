@@ -86,10 +86,20 @@ Rules: Pure Unity 6.7 USS syntax only (no CSS math/mix functions, no deprecated 
     --zse-card-hover: rgba(42, 50, 60, 0.92);
     --zse-card-elevated: rgba(45, 53, 62, 0.94);
 
+    /* Calm Civil-Defense Hub Surfaces */
+    --zse-glass-panel-calm: rgba(15, 21, 28, 0.90);
+    --zse-surface-subtle: rgba(25, 32, 40, 0.56);
+    --zse-card-bg-calm: rgba(26, 33, 41, 0.78);
+    --zse-card-hover-calm: rgba(36, 44, 54, 0.88);
+    --zse-card-selected-calm: rgba(42, 49, 58, 0.92);
+
     /* ------------------------------------------------------------------------
        3. Semantic Borders
        ------------------------------------------------------------------------ */
     --zse-border-subtle: rgba(141, 142, 136, 0.24);
+    --zse-border-subtle-soft: rgba(141, 142, 136, 0.18);
+    --zse-divider-soft: rgba(141, 142, 136, 0.16);
+    --zse-glass-edge-top: rgba(236, 238, 235, 0.14);
     --zse-border-default: rgba(141, 142, 136, 0.34);
     --zse-border-strong: rgba(141, 142, 136, 0.50);
     --zse-border-amber: rgba(217, 164, 38, 0.72);
@@ -115,6 +125,7 @@ Rules: Pure Unity 6.7 USS syntax only (no CSS math/mix functions, no deprecated 
        4. Semantic Accent Washes & Interactive States
        ------------------------------------------------------------------------ */
     --zse-amber-wash: rgba(217, 164, 38, 0.16);
+    --zse-amber-glow-soft: rgba(217, 164, 38, 0.10);
     --zse-amber-wash-strong: rgba(217, 164, 38, 0.26);
     --zse-amber-dim: rgba(217, 164, 38, 0.55);
     --zse-amber-selection: rgba(217, 164, 38, 0.34);

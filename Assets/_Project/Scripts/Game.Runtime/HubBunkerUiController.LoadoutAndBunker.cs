@@ -68,7 +68,7 @@ namespace ZSE.Game.Runtime
             {
                 bool canAfford = credits >= _hubTreatmentCostCredits;
                 _hubInfectionDetail.text = canAfford
-                    ? "Infiziert extrahiert. Dekontamination in der Sanitätsstation vor dem nächsten Raid erforderlich."
+                    ? "Infiziert extrahiert. Dekontamination in der Medbay vor dem nächsten Raid erforderlich."
                     : string.Format(CultureInfo.InvariantCulture, "Nicht genug Credits ({0} CR für Behandlung erforderlich).", _hubTreatmentCostCredits);
             }
 
@@ -78,8 +78,6 @@ namespace ZSE.Game.Runtime
             ApplyTexture(_loadoutIconMelee, slot1Equipped ? ResolveItemIcon(slot1Id, slot1IsFirearm ? ItemCategory.Firearm : ItemCategory.MeleeWeapon) : null);
             ApplyTexture(_loadoutIconFirearm, slot2Equipped ? ResolveItemIcon(slot2Id, slot2IsFirearm ? ItemCategory.Firearm : ItemCategory.MeleeWeapon) : null);
             ApplyTexture(_loadoutIconAmmo, ResolveItemIcon(selectedAmmoId, ItemCategory.Ammo));
-            ApplyTexture(_slotMeleeIcon, slot1Equipped ? ResolveItemIcon(slot1Id, slot1IsFirearm ? ItemCategory.Firearm : ItemCategory.MeleeWeapon) : null);
-            ApplyTexture(_slotFirearmIcon, slot2Equipped ? ResolveItemIcon(slot2Id, slot2IsFirearm ? ItemCategory.Firearm : ItemCategory.MeleeWeapon) : null);
 
             RenderWeaponDropSlot(
                 _loadoutMeleeDropSlot,
@@ -158,36 +156,12 @@ namespace ZSE.Game.Runtime
             // Honest Armor / Damage Mitigation status (Core has NO armor/vest items — only crew_armor & skill_field_repair!)
             CrewAndSkillsConfig csCfg = _crewAndSkillsConfig ?? CrewAndSkillsConfig.Default();
             PlayerProgressionModifiers progMods = SkillTreeSystem.ComputeModifiers(profile, csCfg);
-            bool armorHired = profile != null && profile.HasCrewRole("crew_armor");
-            bool crewSupplied = CrewSystem.GetSupplyStatus(profile) == CrewSupplyStatus.Supplied;
-            bool armorActive = armorHired && crewSupplied;
             int dmgMitPct = progMods.IncomingDamageMultiplier < 0.999f
                 ? (int)Math.Round((1f - progMods.IncomingDamageMultiplier) * 100f)
                 : 0;
             int bleedMitPct = progMods.BiteBleedChanceReduction > 0.001f
                 ? (int)Math.Round(progMods.BiteBleedChanceReduction * 100f)
                 : 0;
-
-            if (_slotArmorSpecialist != null)
-            {
-                _slotArmorSpecialist.EnableInClassList("paperdoll-slot-active", armorActive);
-                _slotArmorSpecialist.EnableInClassList("paperdoll-slot-inactive", !armorActive);
-            }
-            if (_slotArmorSpecialistValue != null)
-            {
-                if (armorActive)
-                {
-                    _slotArmorSpecialistValue.text = string.Format(CultureInfo.InvariantCulture, "Aktiv · -{0} % Schaden / -15 % Blutung", dmgMitPct);
-                }
-                else if (armorHired)
-                {
-                    _slotArmorSpecialistValue.text = "Pausiert · Crew unterversorgt";
-                }
-                else
-                {
-                    _slotArmorSpecialistValue.text = "Nicht rekrutiert · Crew: -12 % Schaden";
-                }
-            }
 
             if (_statDamageMitigationValue != null)
             {
@@ -244,16 +218,7 @@ namespace ZSE.Game.Runtime
                     : "Mods craften →";
             }
 
-            // Paper-Doll live slots & Gear Stats (#199: Slot 1 & Slot 2)
-            string slot1Tag = slot1IsFirearm && slot1Mods != WeaponAttachmentFlags.None
-                ? string.Format(CultureInfo.InvariantCulture, "{0} ({1})", slot1Name, WeaponUiFormatter.FormatAttachmentBadgesSummary(slot1Mods))
-                : slot1Name;
-            string slot2Tag = slot2IsFirearm && slot2Mods != WeaponAttachmentFlags.None
-                ? string.Format(CultureInfo.InvariantCulture, "{0} ({1})", slot2Name, WeaponUiFormatter.FormatAttachmentBadgesSummary(slot2Mods))
-                : slot2Name;
-            UpdatePaperDollSlot(_slotMelee, _slotMeleeValue, slot1Equipped, slot1Tag, "Leer");
-            UpdatePaperDollSlot(_slotFirearm, _slotFirearmValue, slot2Equipped, slot2Tag, "Leer");
-
+            // Gear Stats (#199: Slot 1 & Slot 2)
             float totalWeightKg = cfg.ComputeLoadoutPreviewWeightKg(GetSelectedLoadout(), profile, wCfg);
 
             if (_statWeightValue != null)
@@ -840,11 +805,6 @@ namespace ZSE.Game.Runtime
                 var empty = new Label("Keine Gegenstände in dieser Kategorie vorhanden.");
                 empty.AddToClassList("empty-hint");
                 _stashList.Add(empty);
-            }
-
-            if (_loadoutStashSummary != null)
-            {
-                _loadoutStashSummary.text = string.Format(CultureInfo.InvariantCulture, "{0} POSTEN", allItems.Count);
             }
         }
 
@@ -1895,16 +1855,9 @@ namespace ZSE.Game.Runtime
             bool vehicleUnlocked = profile != null ? profile.VehicleUnlocked : (active != null && active.VehicleUnlocked);
             bool infected = IsCurrentlyInfected();
             int credits = profile != null ? profile.Credits : (active != null ? active.Credits : 0);
-            int xp = profile != null ? profile.Xp : (active != null ? active.Xp : 0);
             CrewAndSkillsConfig csCfg = _crewAndSkillsConfig ?? CrewAndSkillsConfig.Default();
-            int playerLevel = bCfg.ComputePlayerLevel(xp, csCfg.LevelCurve);
             PlayerProgressionModifiers mods = SkillTreeSystem.ComputeModifiers(profile, csCfg);
             int treatmentCost = bCfg.GetHubTreatmentCostCredits(medbayLevel, _hubTreatmentCostCredits, mods);
-
-            if (_bunkerPlayerLevelPill != null)
-            {
-                _bunkerPlayerLevelPill.text = string.Format(CultureInfo.InvariantCulture, "SPIELER ST. {0} ({1} XP)", playerLevel, xp);
-            }
 
             int activeStations = (workbenchLevel > 0 ? 1 : 0) + (medbayLevel > 0 ? 1 : 0) + (garageLevel > 0 ? 1 : 0);
             if (_bunkerActiveCount != null)
@@ -1929,10 +1882,6 @@ namespace ZSE.Game.Runtime
 
             // #175: Minimalist overview strip vs. focused station detail view
             bool isOverview = !_activeBunkerFocus.HasValue;
-            if (_bunkerBottomDock != null)
-            {
-                _bunkerBottomDock.EnableInClassList("bunker-bottom-dock-minimal", isOverview);
-            }
 
             SetVisible(_bunkerOverviewStrip, isOverview);
             SetVisible(_bunkerCoreRow, !isOverview);
@@ -2002,7 +1951,7 @@ namespace ZSE.Game.Runtime
                 _bunkerUpgradeWorkbenchBtn,
                 iCfg);
 
-            // 2. Sanitätsstation
+            // 2. Medbay
             if (_bunkerMedbayLevel != null)
             {
                 _bunkerMedbayLevel.text = string.Format(CultureInfo.InvariantCulture, "STUFE {0} / 3", medbayLevel);

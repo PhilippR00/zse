@@ -196,7 +196,12 @@ namespace ZSE.Tests.PlayMode
             Assert.That(session.Profile.GetSkillRank("skill_silent_step"), Is.EqualTo(1));
             Assert.That(session.Profile.GetSkillRank("skill_fast_scavenge"), Is.EqualTo(1));
             Assert.That(rootVisualElement.Q<Label>("char-skillpoints-pill").text, Does.Contain("FREIE PUNKTE: 0"));
-            Assert.That(rootVisualElement.Q("char-active-bonuses-list").childCount, Is.GreaterThanOrEqualTo(6));
+            VisualElement bonusesList = rootVisualElement.Q("char-active-bonuses-list");
+            Assert.That(bonusesList, Is.Not.Null);
+            Assert.That(bonusesList.childCount, Is.GreaterThanOrEqualTo(4),
+                "Structured .bonus-entry-card layout should group active bonuses into at least 4 category cards.");
+            Assert.That(bonusesList.Query(className: "bonus-stat-chip").ToList().Count, Is.GreaterThanOrEqualTo(6),
+                "Expected at least 6 individual .bonus-stat-chip entries across the active bonus cards.");
 
             // Respec skills -> dynamic cost (100 + 25*4 = 200 CR) deducted, 4 SP returned!
             int expectedRespecCost = csCfg.ComputeRespecCostCredits(4);

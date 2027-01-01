@@ -17,15 +17,6 @@ namespace ZSE.Game.Runtime
             ItemsAndLoadoutsConfig iCfg = _session != null ? _session.Config : ItemsAndLoadoutsConfig.Default();
             PlayerProfileState profile = _session != null ? _session.Profile : null;
             bool isUnlimitedStash = profile == null || profile.StashGrid == null || profile.StashGrid.IsUnlimitedList;
-            int freeCells = profile != null ? profile.StashGrid.FreeCells : StashGridTotalCells;
-            int totalCells = profile != null ? profile.StashGrid.TotalCells : StashGridTotalCells;
-
-            if (_traderStashCellsPill != null)
-            {
-                _traderStashCellsPill.text = isUnlimitedStash
-                    ? "STASH FREI: UNBEGRENZT"
-                    : string.Format(CultureInfo.InvariantCulture, "STASH FREI: {0} / {1}", freeCells, totalCells);
-            }
 
             bool showTraderFeedback = !string.IsNullOrWhiteSpace(_traderFeedbackMessage);
             SetVisible(_traderFeedbackBanner, showTraderFeedback);
@@ -77,8 +68,6 @@ namespace ZSE.Game.Runtime
                 if (nameLbl != null) nameLbl.text = trader.DisplayName;
                 Label facLbl = Root.Q<Label>("trader-faction-" + trader.TraderId);
                 if (facLbl != null) facLbl.text = trader.FactionName;
-                Label specLbl = Root.Q<Label>("trader-spec-" + trader.TraderId);
-                if (specLbl != null) specLbl.text = trader.Specialty;
 
                 Label readyBadge = Root.Q<Label>("trader-contract-ready-" + trader.TraderId);
                 if (readyBadge != null)
@@ -1222,7 +1211,7 @@ namespace ZSE.Game.Runtime
             };
         }
 
-        private void RenderCraftingView()
+        private void RenderCraftingView(bool rebuildSubFilters = true)
         {
             BunkerAndCraftingConfig bCfg = _bunkerConfig ?? BunkerAndCraftingConfig.Default();
             ItemsAndLoadoutsConfig iCfg = _session != null ? _session.Config : ItemsAndLoadoutsConfig.Default();
@@ -1236,8 +1225,6 @@ namespace ZSE.Game.Runtime
             int wbLevel = profile != null ? profile.BunkerWorkbenchLevel : 1;
             int medLevel = profile != null ? profile.BunkerMedbayLevel : 1;
             bool isUnlimitedStash = profile == null || profile.StashGrid == null || profile.StashGrid.IsUnlimitedList;
-            int freeCells = profile != null ? profile.StashGrid.FreeCells : StashGridTotalCells;
-            int totalCells = profile != null ? profile.StashGrid.TotalCells : StashGridTotalCells;
 
             if (_craftingWorkbenchPill != null)
             {
@@ -1249,12 +1236,7 @@ namespace ZSE.Game.Runtime
                 _craftingMedbayPill.text = string.Format(CultureInfo.InvariantCulture, "MEDBAY ST. {0}", medLevel);
             }
 
-            if (_craftingStashCellsPill != null)
-            {
-                _craftingStashCellsPill.text = isUnlimitedStash
-                    ? "FREI: UNBEGRENZT"
-                    : string.Format(CultureInfo.InvariantCulture, "FREI: {0}/{1}", freeCells, totalCells);
-            }
+            SetVisible(_craftingSearchClearBtn, !string.IsNullOrEmpty(_craftingSearchText));
 
             bool showCraftingFeedback = !string.IsNullOrWhiteSpace(_craftingFeedbackMessage);
             SetVisible(_craftingFeedbackBanner, showCraftingFeedback);
@@ -1266,7 +1248,10 @@ namespace ZSE.Game.Runtime
             if (_craftingFilterWorkbenchBtn != null) _craftingFilterWorkbenchBtn.EnableInClassList("filter-pill-active", _craftingStationFilter == CraftingStationFilter.Workbench);
             if (_craftingFilterMedbayBtn != null) _craftingFilterMedbayBtn.EnableInClassList("filter-pill-active", _craftingStationFilter == CraftingStationFilter.Medbay);
 
-            RenderCraftingSubFilters();
+            if (rebuildSubFilters)
+            {
+                RenderCraftingSubFilters();
+            }
 
             string query = string.IsNullOrWhiteSpace(_craftingSearchText) ? string.Empty : _craftingSearchText.Trim();
 

@@ -140,19 +140,6 @@ namespace ZSE.Game.Runtime
             button.text = isNight ? "QUARANTÄNE-NACHT" : "SPÄTHERBST-TAG";
         }
 
-        private static void UpdatePaperDollSlot(VisualElement slotBox, Label valueLabel, bool equipped, string activeText, string emptyText)
-        {
-            if (valueLabel != null)
-            {
-                valueLabel.text = equipped ? activeText : emptyText;
-            }
-
-            if (slotBox == null) return;
-            slotBox.RemoveFromClassList("paperdoll-slot-active");
-            slotBox.RemoveFromClassList("paperdoll-slot-inactive");
-            slotBox.AddToClassList(equipped ? "paperdoll-slot-active" : "paperdoll-slot-inactive");
-        }
-
         private static void UpdateToggle(Button button, bool isOn, bool available, string onText, string offText, string activeClass)
         {
             if (button == null)

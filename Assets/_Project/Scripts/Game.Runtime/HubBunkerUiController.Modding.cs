@@ -39,7 +39,6 @@ namespace ZSE.Game.Runtime
         }
 
         // Tab 9: Modding elements
-        private Label _moddingWeaponCountPill;
         private VisualElement _moddingWeaponList;
         private VisualElement _moddingEmptyState;
         private Button _moddingEmptyGotoTraderBtn;
@@ -48,10 +47,8 @@ namespace ZSE.Game.Runtime
         private Button _moddingEquipSlot1Btn;
         private Button _moddingEquipSlot2Btn;
         private VisualElement _moddingStageWindow;
-        private Button _moddingRotateLeftBtn;
         private Button _moddingZoomBtn;
         private Button _moddingResetOrbitBtn;
-        private Button _moddingRotateRightBtn;
         private VisualElement _moddingStatsPanel;
         private Label _moddingStatDamage;
         private Label _moddingStatMagazine;
@@ -201,7 +198,6 @@ namespace ZSE.Game.Runtime
 
         private void QueryModdingElements()
         {
-            _moddingWeaponCountPill = Root.Q<Label>("modding-weapon-count-pill");
             _moddingWeaponList = Root.Q("modding-weapon-list");
             _moddingEmptyState = Root.Q("modding-empty-state");
             _moddingEmptyGotoTraderBtn = Root.Q<Button>("modding-empty-goto-trader-btn");
@@ -210,10 +206,8 @@ namespace ZSE.Game.Runtime
             _moddingEquipSlot1Btn = Root.Q<Button>("modding-equip-slot1-btn");
             _moddingEquipSlot2Btn = Root.Q<Button>("modding-equip-slot2-btn");
             _moddingStageWindow = Root.Q("modding-stage-window");
-            _moddingRotateLeftBtn = Root.Q<Button>("modding-rotate-left-btn");
             _moddingZoomBtn = Root.Q<Button>("modding-zoom-btn");
             _moddingResetOrbitBtn = Root.Q<Button>("modding-reset-orbit-btn");
-            _moddingRotateRightBtn = Root.Q<Button>("modding-rotate-right-btn");
             _moddingStatsPanel = Root.Q("modding-stats-panel");
             _moddingStatDamage = Root.Q<Label>("modding-stat-damage");
             _moddingStatMagazine = Root.Q<Label>("modding-stat-magazine");
@@ -239,8 +233,6 @@ namespace ZSE.Game.Runtime
             if (_moddingEquipSlot1Btn != null) _moddingEquipSlot1Btn.clicked += HandleModdingEquipSlot1;
             if (_moddingEquipSlot2Btn != null) _moddingEquipSlot2Btn.clicked += HandleModdingEquipSlot2;
             if (_moddingStripAllBtn != null) _moddingStripAllBtn.clicked += HandleModdingStripAll;
-            if (_moddingRotateLeftBtn != null) _moddingRotateLeftBtn.clicked += HandleModdingRotateLeft;
-            if (_moddingRotateRightBtn != null) _moddingRotateRightBtn.clicked += HandleModdingRotateRight;
             if (_moddingResetOrbitBtn != null) _moddingResetOrbitBtn.clicked += HandleModdingResetOrbit;
             if (_moddingZoomBtn != null) _moddingZoomBtn.clicked += HandleModdingZoomToggle;
             if (_moddingEmptyGotoTraderBtn != null) _moddingEmptyGotoTraderBtn.clicked += HandleModdingEmptyGotoTrader;
@@ -259,8 +251,6 @@ namespace ZSE.Game.Runtime
             if (_moddingEquipSlot1Btn != null) _moddingEquipSlot1Btn.clicked -= HandleModdingEquipSlot1;
             if (_moddingEquipSlot2Btn != null) _moddingEquipSlot2Btn.clicked -= HandleModdingEquipSlot2;
             if (_moddingStripAllBtn != null) _moddingStripAllBtn.clicked -= HandleModdingStripAll;
-            if (_moddingRotateLeftBtn != null) _moddingRotateLeftBtn.clicked -= HandleModdingRotateLeft;
-            if (_moddingRotateRightBtn != null) _moddingRotateRightBtn.clicked -= HandleModdingRotateRight;
             if (_moddingResetOrbitBtn != null) _moddingResetOrbitBtn.clicked -= HandleModdingResetOrbit;
             if (_moddingZoomBtn != null) _moddingZoomBtn.clicked -= HandleModdingZoomToggle;
             if (_moddingEmptyGotoTraderBtn != null) _moddingEmptyGotoTraderBtn.clicked -= HandleModdingEmptyGotoTrader;
@@ -279,18 +269,6 @@ namespace ZSE.Game.Runtime
             }
             _isDraggingModdingWeapon = false;
             _moddingDragPointerId = -1;
-        }
-
-        private void HandleModdingRotateLeft()
-        {
-            EmitClickFeedback();
-            ModdingOrbitDeltaRequested?.Invoke(-35f, 0f);
-        }
-
-        private void HandleModdingRotateRight()
-        {
-            EmitClickFeedback();
-            ModdingOrbitDeltaRequested?.Invoke(35f, 0f);
         }
 
         private void HandleModdingResetOrbit()
@@ -686,13 +664,6 @@ namespace ZSE.Game.Runtime
             WeaponCatalogConfig wCfg = _session != null ? _session.WeaponCatalog : WeaponCatalogConfig.Default();
 
             List<ModdingWeaponEntry> entries = CollectOwnedFirearmEntries();
-
-            if (_moddingWeaponCountPill != null)
-            {
-                _moddingWeaponCountPill.text = entries.Count == 1
-                    ? "1 WAFFE"
-                    : string.Format(CultureInfo.InvariantCulture, "{0} WAFFEN", entries.Count);
-            }
 
             bool hasWeapons = entries.Count > 0;
             SetVisible(_moddingEmptyState, !hasWeapons);

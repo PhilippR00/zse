@@ -15,7 +15,6 @@
                         <ui:Label name="menu-emblem-fallback" text="ZSE" class="emblem-fallback-text" />
                     </ui:VisualElement>
                     <ui:VisualElement class="menu-brand-copy">
-                        <ui:Label text="BUNKER 04 · SPÄTHERBST-QUARANTÄNE" class="menu-eyebrow" />
                         <ui:Label text="HARDCORE FIRST-PERSON EXTRACTION" class="menu-subtitle" />
                     </ui:VisualElement>
                 </ui:VisualElement>
@@ -107,8 +106,7 @@
                 <ui:VisualElement class="topbar-resources">
                     <ui:Button name="hub-infection-pill" text="QUARANTÄNE!" class="infection-pill hidden" />
                     <ui:Label name="hub-credits-value" text="450 CR" class="resource-badge resource-credits" />
-                    <ui:Label name="hub-xp-value" text="0 XP" class="resource-badge resource-xp" />
-                    <ui:Label name="hub-raids-value" text="RAIDS 0" class="resource-badge resource-raids resource-badge-last" />
+                    <ui:Label name="hub-xp-value" text="0 XP" class="resource-badge resource-xp resource-badge-last" />
                     <ui:Button name="hub-options-button" text="OPTIONEN" class="ghost-button topbar-options-btn" />
                 </ui:VisualElement>
             </ui:VisualElement>
@@ -124,7 +122,6 @@
                     <ui:VisualElement name="deploy-map-column" class="deploy-map-column glass-panel" picking-mode="Ignore">
                         <ui:VisualElement class="panel-header-row deploy-floating-header">
                             <ui:VisualElement class="panel-title-stack">
-                                <ui:Label text="TAKTISCHE SEKTORKARTE // VORSTADT-REGION" class="panel-eyebrow" />
                                 <ui:Label text="ZIVILSCHUTZ-AUFKLÄRUNG &amp; ZONENWAHL" class="panel-heading" />
                             </ui:VisualElement>
                             <ui:VisualElement class="map-legend-row">
@@ -178,14 +175,11 @@
                     <ui:VisualElement class="deploy-dossier-column glass-panel">
                         <ui:ScrollView name="deploy-dossier-scroll" class="deploy-dossier-scroll" vertical-scroller-visibility="Auto" horizontal-scroller-visibility="Hidden">
                         <ui:VisualElement class="dossier-header">
-                            <ui:VisualElement class="dossier-eyebrow-row">
-                                <ui:Label name="deploy-sector-code" text="SEKTOR 01" class="panel-eyebrow" />
-                                <ui:VisualElement class="dossier-pill-row">
-                                    <ui:Label name="deploy-transport-badge" text="ZU FUSS" class="status-pill pill-foot" />
-                                    <ui:Label name="deploy-status-badge" text="SPIELBAR" class="status-pill pill-ready status-pill-last" />
-                                </ui:VisualElement>
+                            <ui:Label name="deploy-sector-name" text="SEKTOR 01 · Lindenstraße" class="dossier-title" />
+                            <ui:VisualElement class="dossier-pill-row">
+                                <ui:Label name="deploy-transport-badge" text="ZU FUSS" class="status-pill pill-foot" />
+                                <ui:Label name="deploy-status-badge" text="SPIELBAR" class="status-pill pill-ready status-pill-last" />
                             </ui:VisualElement>
-                            <ui:Label name="deploy-sector-name" text="Lindenstraße" class="dossier-title" />
                             <ui:Label name="deploy-sector-subtitle" text="Vorstadt-Wohnviertel &amp; Linden-Apotheke" class="dossier-subtitle" />
                         </ui:VisualElement>
 
@@ -285,10 +279,8 @@
                     <ui:VisualElement name="stash-panel" class="loadout-col-left glass-panel">
                         <ui:VisualElement class="panel-header-row compact-header">
                             <ui:VisualElement class="panel-title-stack">
-                                <ui:Label text="BUNKER-BESTAND" class="panel-eyebrow" />
                                 <ui:Label text="LAGER / STASH" class="panel-heading" />
                             </ui:VisualElement>
-                            <ui:Label name="loadout-stash-summary" text="5 POSTEN" class="micro-pill" />
                         </ui:VisualElement>
 
                         <!-- Category Filter Pills -->
@@ -306,47 +298,11 @@
                         </ui:ScrollView>
                     </ui:VisualElement>
 
-                    <!-- CENTER (~34%): OPEN TRANSPARENT WINDOW TO 3D BUNKER SURVIVOR -->
+                    <!-- CENTER (~41%): OPEN TRANSPARENT WINDOW TO 3D BUNKER SURVIVOR -->
                     <ui:VisualElement name="character-stage-column" class="loadout-col-center" picking-mode="Ignore">
-                        <!-- Honest Gear Status + Active Weapon Slots flanking the open center -->
+                        <!-- Completely open center for 3D Survivor visibility (supports right-click pointer drag orbit!) -->
                         <ui:VisualElement class="paperdoll-arena" picking-mode="Ignore">
-                            <ui:VisualElement class="paperdoll-rail" picking-mode="Ignore">
-                                <ui:VisualElement name="slot-clothing-status" class="paperdoll-slot paperdoll-slot-inactive">
-                                    <ui:Label text="KLEIDUNG &amp; SCHUTZ" class="slot-caption" />
-                                    <ui:Label name="slot-clothing-status-value" text="Basis-Kleidung · Kein Rüstungssystem ausgerüstet" class="slot-value" />
-                                </ui:VisualElement>
-                                <ui:VisualElement name="slot-melee" class="paperdoll-slot paperdoll-slot-active paperdoll-slot-last">
-                                    <ui:VisualElement class="slot-header-with-icon">
-                                        <ui:VisualElement name="slot-melee-icon" class="slot-mini-icon" />
-                                        <ui:Label text="SLOT 1" class="slot-caption" />
-                                    </ui:VisualElement>
-                                    <ui:Label name="slot-melee-value" text="Brechstange" class="slot-value" />
-                                </ui:VisualElement>
-                            </ui:VisualElement>
-
-                            <!-- Completely open center for 3D Survivor visibility (supports right-click pointer drag orbit!) -->
                             <ui:VisualElement name="paperdoll-open-window" class="paperdoll-open-window" picking-mode="Position" />
-
-                            <ui:VisualElement class="paperdoll-rail" picking-mode="Ignore">
-                                <ui:VisualElement name="slot-armor-specialist" class="paperdoll-slot paperdoll-slot-inactive">
-                                    <ui:Label text="CREW-SCHUTZ" class="slot-caption" />
-                                    <ui:Label name="slot-armor-specialist-value" text="Nicht rekrutiert · Crew → -12 % Schaden" class="slot-value" />
-                                </ui:VisualElement>
-                                <ui:VisualElement name="slot-firearm" class="paperdoll-slot paperdoll-slot-active paperdoll-slot-last">
-                                    <ui:VisualElement class="slot-header-with-icon">
-                                        <ui:VisualElement name="slot-firearm-icon" class="slot-mini-icon" />
-                                        <ui:Label text="SLOT 2" class="slot-caption" />
-                                    </ui:VisualElement>
-                                    <ui:Label name="slot-firearm-value" text="9mm Pistole" class="slot-value" />
-                                </ui:VisualElement>
-                            </ui:VisualElement>
-                        </ui:VisualElement>
-
-                        <!-- 3D Stage Interactive Orbit & Weapon Focus Controls -->
-                        <ui:VisualElement class="stage-orbit-controls">
-                            <ui:Button name="loadout-rotate-left-btn" text="↺ DREHEN" class="ghost-button stage-focus-pill" />
-                            <ui:Button name="loadout-zoom-toggle-btn" text="WAFFEN-FOKUS" class="ghost-button stage-focus-pill" />
-                            <ui:Button name="loadout-rotate-right-btn" text="DREHEN ↻" class="ghost-button stage-focus-pill stage-focus-pill-last" />
                         </ui:VisualElement>
 
                         <!-- Bottom Gear Stat Strip (100% Real Core Values — No Fake Armor) -->
@@ -374,10 +330,9 @@
                     <ui:VisualElement name="loadout-panel" class="loadout-col-right glass-panel">
                         <ui:VisualElement class="panel-header-row compact-header">
                             <ui:VisualElement class="panel-title-stack">
-                                <ui:Label text="RAID-VORBEREITUNG" class="panel-eyebrow" />
                                 <ui:Label text="EINSATZ-LOADOUT" class="panel-heading" />
                             </ui:VisualElement>
-                            <ui:Label name="loadout-sector-pill" text="SEKTOR 01" class="micro-pill micro-pill-amber" />
+                            <ui:Label name="loadout-sector-pill" text="SEKTOR 01" class="micro-pill micro-pill-amber micro-pill-last" />
                         </ui:VisualElement>
 
                         <!-- Quarantine Banner (shown when infected in hub) -->
@@ -512,10 +467,8 @@
                     <ui:VisualElement class="modding-col-left glass-panel">
                         <ui:VisualElement class="panel-header-row compact-header">
                             <ui:VisualElement class="panel-title-stack">
-                                <ui:Label text="WAFFEN-ARSENAL" class="panel-eyebrow" />
                                 <ui:Label text="SCHUSSWAFFEN" class="panel-heading" />
                             </ui:VisualElement>
-                            <ui:Label name="modding-weapon-count-pill" text="0 WAFFEN" class="micro-pill micro-pill-last" />
                         </ui:VisualElement>
 
                         <ui:ScrollView name="modding-weapon-scroll" class="modding-weapon-scroll">
@@ -544,10 +497,8 @@
                         <ui:VisualElement name="modding-stage-window" class="modding-stage-window" picking-mode="Position" />
 
                         <ui:VisualElement class="stage-orbit-controls modding-orbit-controls">
-                            <ui:Button name="modding-rotate-left-btn" text="↺ DREHEN" class="ghost-button stage-focus-pill" />
                             <ui:Button name="modding-zoom-btn" text="ZOOM" class="ghost-button stage-focus-pill" />
-                            <ui:Button name="modding-reset-orbit-btn" text="RESET" class="ghost-button stage-focus-pill" />
-                            <ui:Button name="modding-rotate-right-btn" text="DREHEN ↻" class="ghost-button stage-focus-pill stage-focus-pill-last" />
+                            <ui:Button name="modding-reset-orbit-btn" text="RESET" class="ghost-button stage-focus-pill stage-focus-pill-last" />
                         </ui:VisualElement>
 
                         <ui:VisualElement name="modding-stats-panel" class="modding-stats-panel glass-panel">
@@ -602,8 +553,8 @@
                     <ui:VisualElement class="modding-col-right glass-panel">
                         <ui:VisualElement class="panel-header-row compact-header modding-detail-header">
                             <ui:VisualElement class="panel-title-stack">
-                                <ui:Label name="modding-detail-firemodes" text="9mm · EINZEL" class="panel-eyebrow" />
                                 <ui:Label name="modding-detail-weapon-name" text="9MM PISTOLE" class="panel-heading panel-heading-sm" />
+                                <ui:Label name="modding-detail-firemodes" text="9mm · EINZEL" class="modding-detail-subtitle" />
                             </ui:VisualElement>
                             <ui:VisualElement class="header-pill-group">
                                 <ui:Label name="modding-detail-badges-pill" text="SERIE" class="micro-pill micro-pill-last" />
@@ -622,151 +573,146 @@
                 </ui:VisualElement>
 
                 <!-- =========================================================== -->
-                <!-- TAB 3: BUNKER (Stage-First Bottom Dock + Station Camera Pan)-->
+                <!-- TAB 4: BUNKER (2-Col Left Sidebar + Open 66% 3D Stage)      -->
                 <!-- =========================================================== -->
-                <ui:VisualElement name="view-bunker" class="tab-view view-stage-bottom hidden" picking-mode="Ignore">
-                    <!-- Floating Top Bar with Station Camera Focus Controls -->
-                    <ui:VisualElement class="stage-floating-top-bar glass-panel">
-                        <ui:VisualElement class="panel-title-stack">
-                            <ui:Label text="ZIVILSCHUTZ-BUNKER 04 // INFRASTRUKTUR" class="panel-eyebrow" />
-                            <ui:Label text="BUNKER-AUSBAU &amp; FUHRPARK" class="panel-heading" />
+                <ui:VisualElement name="view-bunker" class="tab-view view-bunker-sidebar hidden" picking-mode="Ignore">
+                    <!-- Left Sidebar (~34%): Station Tabs, Overview Rows, Active Card, Tiers & Vehicle -->
+                    <ui:VisualElement name="bunker-left-sidebar" class="bunker-left-sidebar glass-panel">
+                        <ui:VisualElement class="bunker-sidebar-header">
+                            <ui:Label text="BUNKER-AUSBAU &amp; FUHRPARK" class="panel-heading panel-heading-sm" />
+                            <ui:VisualElement class="bunker-status-row">
+                                <ui:Label name="bunker-active-count" text="2 / 3 STATIONEN AKTIV" class="micro-pill micro-pill-amber" />
+                                <ui:Label name="bunker-vehicle-pill" text="FUHRPARK: KEIN FAHRZEUG" class="micro-pill micro-pill-danger micro-pill-last" />
+                            </ui:VisualElement>
                         </ui:VisualElement>
-                        <ui:VisualElement class="stage-focus-strip">
-                            <ui:Button name="bunker-focus-overview-btn" text="ÜBERSICHT" class="ghost-button stage-focus-pill stage-focus-pill-active" />
-                            <ui:Button name="bunker-focus-workbench-btn" text="WERKBANK" class="ghost-button stage-focus-pill" />
-                            <ui:Button name="bunker-focus-medbay-btn" text="SANITÄT" class="ghost-button stage-focus-pill" />
-                            <ui:Button name="bunker-focus-garage-btn" text="GARAGE" class="ghost-button stage-focus-pill stage-focus-pill-last" />
-                        </ui:VisualElement>
-                        <ui:VisualElement class="header-pill-group">
-                            <ui:Label name="bunker-player-level-pill" text="SPIELER ST. 1 (0 XP)" class="micro-pill" />
-                            <ui:Label name="bunker-active-count" text="2 / 3 STATIONEN AKTIV" class="micro-pill micro-pill-amber" />
-                            <ui:Label name="bunker-vehicle-pill" text="FUHRPARK: KEIN FAHRZEUG" class="micro-pill micro-pill-danger micro-pill-last" />
-                        </ui:VisualElement>
-                    </ui:VisualElement>
 
-                    <!-- Open 3D Stage Window for Live Garage Shutter, SUV, Workbench & Medbay! -->
-                    <ui:VisualElement class="stage-open-spacer" picking-mode="Ignore" />
+                        <ui:VisualElement class="bunker-station-tabs">
+                            <ui:Button name="bunker-focus-overview-btn" text="ÜBERSICHT" class="ghost-button bunker-station-tab-btn stage-focus-pill-active" />
+                            <ui:Button name="bunker-focus-workbench-btn" text="WERKBANK" class="ghost-button bunker-station-tab-btn" />
+                            <ui:Button name="bunker-focus-medbay-btn" text="MEDBAY" class="ghost-button bunker-station-tab-btn" />
+                            <ui:Button name="bunker-focus-garage-btn" text="GARAGE" class="ghost-button bunker-station-tab-btn bunker-station-tab-btn-last" />
+                        </ui:VisualElement>
 
-                    <!-- Compact Floating Bottom Command Dock (#175: minimalist on ÜBERSICHT, full details on station tab) -->
-                    <ui:VisualElement name="bunker-bottom-dock" class="bunker-bottom-dock bunker-bottom-dock-minimal glass-panel">
                         <ui:VisualElement name="bunker-feedback-banner" class="econ-feedback-banner compact-feedback-banner hidden">
                             <ui:Label name="bunker-feedback-text" text="" class="econ-feedback-text" />
                         </ui:VisualElement>
 
-                        <!-- Minimalist Overview Strip (shown only on ÜBERSICHT) -->
-                        <ui:VisualElement name="bunker-overview-strip" class="bunker-overview-strip">
-                            <ui:Button name="bunker-ov-workbench" class="bunker-ov-chip">
-                                <ui:Label text="WERKBANK" class="bunker-ov-label" picking-mode="Ignore" />
-                                <ui:Label name="bunker-ov-workbench-val" text="ST. 1 / 3" class="bunker-ov-val" picking-mode="Ignore" />
-                            </ui:Button>
-                            <ui:Button name="bunker-ov-medbay" class="bunker-ov-chip">
-                                <ui:Label text="SANITÄTSSTATION" class="bunker-ov-label" picking-mode="Ignore" />
-                                <ui:Label name="bunker-ov-medbay-val" text="ST. 1 / 3" class="bunker-ov-val" picking-mode="Ignore" />
-                            </ui:Button>
-                            <ui:Button name="bunker-ov-garage" class="bunker-ov-chip">
-                                <ui:Label text="GARAGE" class="bunker-ov-label" picking-mode="Ignore" />
-                                <ui:Label name="bunker-ov-garage-val" text="ST. 0 / 3" class="bunker-ov-val" picking-mode="Ignore" />
-                            </ui:Button>
-                            <ui:Button name="bunker-ov-vehicle" class="bunker-ov-chip bunker-ov-chip-last">
-                                <ui:Label text="FAHRZEUG" class="bunker-ov-label" picking-mode="Ignore" />
-                                <ui:Label name="bunker-ov-vehicle-val" text="NEIN" class="bunker-ov-val" picking-mode="Ignore" />
-                            </ui:Button>
-                        </ui:VisualElement>
+                        <ui:ScrollView name="bunker-sidebar-scroll" class="bunker-sidebar-scroll" vertical-scroller-visibility="Auto" horizontal-scroller-visibility="Hidden">
+                            <!-- Vertical 4-Row Status List (shown on ÜBERSICHT) -->
+                            <ui:VisualElement name="bunker-overview-strip" class="bunker-overview-strip">
+                                <ui:Button name="bunker-ov-workbench" class="bunker-ov-chip">
+                                    <ui:Label text="WERKBANK" class="bunker-ov-label" picking-mode="Ignore" />
+                                    <ui:Label name="bunker-ov-workbench-val" text="ST. 1 / 3" class="bunker-ov-val" picking-mode="Ignore" />
+                                </ui:Button>
+                                <ui:Button name="bunker-ov-medbay" class="bunker-ov-chip">
+                                    <ui:Label text="MEDBAY" class="bunker-ov-label" picking-mode="Ignore" />
+                                    <ui:Label name="bunker-ov-medbay-val" text="ST. 1 / 3" class="bunker-ov-val" picking-mode="Ignore" />
+                                </ui:Button>
+                                <ui:Button name="bunker-ov-garage" class="bunker-ov-chip">
+                                    <ui:Label text="GARAGE" class="bunker-ov-label" picking-mode="Ignore" />
+                                    <ui:Label name="bunker-ov-garage-val" text="ST. 0 / 3" class="bunker-ov-val" picking-mode="Ignore" />
+                                </ui:Button>
+                                <ui:Button name="bunker-ov-vehicle" class="bunker-ov-chip bunker-ov-chip-last">
+                                    <ui:Label text="FAHRZEUG" class="bunker-ov-label" picking-mode="Ignore" />
+                                    <ui:Label name="bunker-ov-vehicle-val" text="NEIN" class="bunker-ov-val" picking-mode="Ignore" />
+                                </ui:Button>
+                            </ui:VisualElement>
 
-                        <!-- Row 1: Detailed Station Cards (shown only on focused station tab) -->
-                        <ui:VisualElement name="bunker-core-row" class="card-grid-row bunker-core-row hidden">
-                            <!-- 1. Werkbank -->
-                            <ui:VisualElement name="bunker-card-workbench" class="module-card module-card-active">
-                                <ui:VisualElement>
-                                    <ui:VisualElement class="module-card-top">
-                                        <ui:Label text="WERKBANK" class="module-title" />
-                                        <ui:Label name="bunker-workbench-level" text="STUFE 1 / 3" class="status-pill pill-ready" />
+                            <!-- Active Single-Station Card (full sidebar width) -->
+                            <ui:VisualElement name="bunker-core-row" class="bunker-core-row hidden">
+                                <!-- 1. Werkbank -->
+                                <ui:VisualElement name="bunker-card-workbench" class="module-card module-card-active">
+                                    <ui:VisualElement>
+                                        <ui:VisualElement class="module-card-top">
+                                            <ui:Label text="WERKBANK" class="module-title" />
+                                            <ui:Label name="bunker-workbench-level" text="STUFE 1 / 3" class="status-pill pill-ready status-pill-last" />
+                                        </ui:VisualElement>
+                                        <ui:VisualElement name="bunker-workbench-bars" class="level-bars">
+                                            <ui:VisualElement class="level-seg level-seg-on" />
+                                            <ui:VisualElement class="level-seg" />
+                                            <ui:VisualElement class="level-seg level-seg-last" />
+                                        </ui:VisualElement>
+                                        <ui:Label name="bunker-workbench-bonus" text="Aktiv: 9mm-Handladung (×12). Höhere Stufen schalten Großmunition, KFZ-Teile &amp; 9mm-Pistolen-Bau frei." class="module-desc module-desc-compact" />
                                     </ui:VisualElement>
-                                    <ui:VisualElement name="bunker-workbench-bars" class="level-bars">
-                                        <ui:VisualElement class="level-seg level-seg-on" />
-                                        <ui:VisualElement class="level-seg" />
-                                        <ui:VisualElement class="level-seg level-seg-last" />
+                                    <ui:VisualElement class="station-upgrade-footer">
+                                        <ui:Label name="bunker-workbench-req" text="NÄCHSTE STUFE: ST. 2 ODER 2× Schrott + 1× Elektronik + 250 CR" class="module-meta station-req-text" />
+                                        <ui:Button name="bunker-upgrade-workbench-btn" text="AUSBAUEN AUF ST. 2" class="secondary-button station-upgrade-btn" />
+                                        <ui:Button name="bunker-link-workbench-craft" text="Werkbank-Rezepte →" class="ghost-button cross-link-btn station-cross-link" />
                                     </ui:VisualElement>
-                                    <ui:Label name="bunker-workbench-bonus" text="Aktiv: 9mm-Handladung (×12). Höhere Stufen schalten Großmunition, KFZ-Teile &amp; 9mm-Pistolen-Bau frei." class="module-desc module-desc-compact" />
                                 </ui:VisualElement>
-                                <ui:VisualElement class="station-upgrade-footer">
-                                    <ui:Label name="bunker-workbench-req" text="NÄCHSTE STUFE: ST. 2 ODER 2× Schrott + 1× Elektronik + 250 CR" class="module-meta station-req-text" />
-                                    <ui:Button name="bunker-upgrade-workbench-btn" text="AUSBAUEN AUF ST. 2" class="secondary-button station-upgrade-btn" />
-                                    <ui:Button name="bunker-link-workbench-craft" text="Werkbank-Rezepte →" class="ghost-button cross-link-btn" />
+
+                                <!-- 2. Medbay & Quarantäne-Schleuse -->
+                                <ui:VisualElement name="bunker-card-medbay" class="module-card module-card-active">
+                                    <ui:VisualElement>
+                                        <ui:VisualElement class="module-card-top">
+                                            <ui:Label text="MEDBAY" class="module-title" />
+                                            <ui:Label name="bunker-medbay-level" text="STUFE 1 / 3" class="status-pill pill-ready status-pill-last" />
+                                        </ui:VisualElement>
+                                        <ui:VisualElement name="bunker-medbay-bars" class="level-bars">
+                                            <ui:VisualElement class="level-seg level-seg-on" />
+                                            <ui:VisualElement class="level-seg" />
+                                            <ui:VisualElement class="level-seg level-seg-last" />
+                                        </ui:VisualElement>
+                                        <ui:Label name="bunker-medbay-bonus" text="Behandlungskosten: 200 CR (St. 2: 140 CR · St. 3: 90 CR). Schaltet Medkit- &amp; Gegenmittel-Synthese frei." class="module-desc module-desc-compact" />
+                                        <ui:VisualElement class="medbay-action-row">
+                                            <ui:Label name="bunker-medbay-status" text="STATUS: SAUBER · KEINE INFEKTION" class="module-meta" />
+                                            <ui:Button name="bunker-medbay-treat-button" text="BEHANDELN (200 CR)" class="danger-button medbay-treat-btn hidden" />
+                                        </ui:VisualElement>
+                                    </ui:VisualElement>
+                                    <ui:VisualElement class="station-upgrade-footer">
+                                        <ui:Label name="bunker-medbay-req" text="NÄCHSTE STUFE: ST. 2 ODER 2× Med-Chem + 1× Elektronik + 260 CR" class="module-meta station-req-text" />
+                                        <ui:Button name="bunker-upgrade-medbay-btn" text="AUSBAUEN AUF ST. 2" class="secondary-button station-upgrade-btn" />
+                                        <ui:Button name="bunker-link-medbay-craft" text="Medbay-Synthese →" class="ghost-button cross-link-btn station-cross-link" />
+                                    </ui:VisualElement>
+                                </ui:VisualElement>
+
+                                <!-- 3. Garage & Fuhrpark -->
+                                <ui:VisualElement name="bunker-card-garage" class="module-card module-card-highlight module-card-last">
+                                    <ui:VisualElement>
+                                        <ui:VisualElement class="module-card-top">
+                                            <ui:Label text="GARAGE &amp; FUHRPARK" class="module-title" />
+                                            <ui:Label name="bunker-garage-level" text="STUFE 0 / 3" class="status-pill pill-vehicle status-pill-last" />
+                                        </ui:VisualElement>
+                                        <ui:VisualElement name="bunker-garage-bars" class="level-bars">
+                                            <ui:VisualElement class="level-seg" />
+                                            <ui:VisualElement class="level-seg" />
+                                            <ui:VisualElement class="level-seg level-seg-last" />
+                                        </ui:VisualElement>
+                                        <ui:Label name="bunker-garage-bonus" text="Schaltet ab Stufe 2 die Fahrzeug-Montage frei, um äußere Sperrzonen (Sektoren 04–06) zu erreichen." class="module-desc module-desc-compact" />
+                                    </ui:VisualElement>
+                                    <ui:VisualElement class="station-upgrade-footer">
+                                        <ui:Label name="bunker-garage-req" text="AUSBAU ST. 1: ST. 2 ODER 2× Schrott + 1× Elektronik + 220 CR" class="module-meta module-meta-amber station-req-text" />
+                                        <ui:Button name="bunker-upgrade-garage-btn" text="GARAGE AUSBAUEN (ST. 1)" class="secondary-button station-upgrade-btn" />
+                                        <ui:Button name="bunker-link-garage-deploy" text="Zur Sektorkarte →" class="ghost-button cross-link-btn station-cross-link" />
+                                    </ui:VisualElement>
                                 </ui:VisualElement>
                             </ui:VisualElement>
 
-                            <!-- 2. Sanitätsstation & Quarantäne-Schleuse -->
-                            <ui:VisualElement name="bunker-card-medbay" class="module-card module-card-active">
-                                <ui:VisualElement>
+                            <!-- Vertical Tier Breakdown List (Stufe 1 / 2 / 3) -->
+                            <ui:VisualElement name="bunker-station-tiers-detail" class="bunker-station-tiers-detail hidden" />
+
+                            <!-- Vertical Vehicle Assembly Card (shown on GARAGE tab) -->
+                            <ui:VisualElement name="bunker-bottom-split" class="bunker-bottom-split hidden">
+                                <ui:VisualElement name="bunker-vehicle-panel" class="vehicle-assembly-panel">
                                     <ui:VisualElement class="module-card-top">
-                                        <ui:Label text="SANITÄTSSTATION" class="module-title" />
-                                        <ui:Label name="bunker-medbay-level" text="STUFE 1 / 3" class="status-pill pill-ready" />
-                                    </ui:VisualElement>
-                                    <ui:VisualElement name="bunker-medbay-bars" class="level-bars">
-                                        <ui:VisualElement class="level-seg level-seg-on" />
-                                        <ui:VisualElement class="level-seg" />
-                                        <ui:VisualElement class="level-seg level-seg-last" />
-                                    </ui:VisualElement>
-                                    <ui:Label name="bunker-medbay-bonus" text="Behandlungskosten: 200 CR (St. 2: 140 CR · St. 3: 90 CR). Schaltet Medkit- &amp; Gegenmittel-Synthese frei." class="module-desc module-desc-compact" />
-                                    <ui:VisualElement class="medbay-action-row">
-                                        <ui:Label name="bunker-medbay-status" text="STATUS: SAUBER · KEINE INFEKTION" class="module-meta" />
-                                        <ui:Button name="bunker-medbay-treat-button" text="BEHANDELN (200 CR)" class="danger-button medbay-treat-btn hidden" />
-                                    </ui:VisualElement>
-                                </ui:VisualElement>
-                                <ui:VisualElement class="station-upgrade-footer">
-                                    <ui:Label name="bunker-medbay-req" text="NÄCHSTE STUFE: ST. 2 ODER 2× Med-Chem + 1× Elektronik + 260 CR" class="module-meta station-req-text" />
-                                    <ui:Button name="bunker-upgrade-medbay-btn" text="AUSBAUEN AUF ST. 2" class="secondary-button station-upgrade-btn" />
-                                    <ui:Button name="bunker-link-medbay-craft" text="Medbay-Synthese →" class="ghost-button cross-link-btn" />
-                                </ui:VisualElement>
-                            </ui:VisualElement>
-
-                            <!-- 3. Garage & Fuhrpark -->
-                            <ui:VisualElement name="bunker-card-garage" class="module-card module-card-highlight module-card-last">
-                                <ui:VisualElement>
-                                    <ui:VisualElement class="module-card-top">
-                                        <ui:Label text="GARAGE &amp; FUHRPARK" class="module-title" />
-                                        <ui:Label name="bunker-garage-level" text="STUFE 0 / 3" class="status-pill pill-vehicle" />
-                                    </ui:VisualElement>
-                                    <ui:VisualElement name="bunker-garage-bars" class="level-bars">
-                                        <ui:VisualElement class="level-seg" />
-                                        <ui:VisualElement class="level-seg" />
-                                        <ui:VisualElement class="level-seg level-seg-last" />
-                                    </ui:VisualElement>
-                                    <ui:Label name="bunker-garage-bonus" text="Schaltet ab Stufe 2 die Fahrzeug-Montage frei, um äußere Sperrzonen (Sektoren 04–06) zu erreichen." class="module-desc module-desc-compact" />
-                                </ui:VisualElement>
-                                <ui:VisualElement class="station-upgrade-footer">
-                                    <ui:Label name="bunker-garage-req" text="AUSBAU ST. 1: ST. 2 ODER 2× Schrott + 1× Elektronik + 220 CR" class="module-meta module-meta-amber station-req-text" />
-                                    <ui:Button name="bunker-upgrade-garage-btn" text="GARAGE AUSBAUEN (ST. 1)" class="secondary-button station-upgrade-btn" />
-                                    <ui:Button name="bunker-link-garage-deploy" text="Zur Sektorkarte →" class="ghost-button cross-link-btn" />
-                                </ui:VisualElement>
-                            </ui:VisualElement>
-                        </ui:VisualElement>
-
-                        <!-- Tier breakdown list (St. 1 / 2 / 3 unlocks for focused station) -->
-                        <ui:VisualElement name="bunker-station-tiers-detail" class="bunker-station-tiers-detail hidden" />
-
-                        <!-- Row 2: Dedicated Vehicle Assembly Panel (shown only on GARAGE tab) -->
-                        <ui:VisualElement name="bunker-bottom-split" class="bunker-bottom-split hidden">
-                            <ui:VisualElement name="bunker-vehicle-panel" class="vehicle-assembly-panel">
-                                <ui:VisualElement class="module-card-top">
-                                    <ui:VisualElement class="panel-title-stack">
-                                        <ui:Label text="GARAGE // EINSATZFAHRZEUG-MONTAGE" class="panel-eyebrow" />
                                         <ui:Label name="bunker-vehicle-title" text="ZIVILSCHUTZ-GELÄNDEWAGEN (SUV)" class="module-title" />
+                                        <ui:Label name="bunker-vehicle-status-pill" text="GESPERRT" class="status-pill pill-vehicle status-pill-last" />
                                     </ui:VisualElement>
-                                    <ui:Label name="bunker-vehicle-status-pill" text="GESPERRT" class="status-pill pill-vehicle" />
-                                </ui:VisualElement>
-                                <ui:VisualElement class="vehicle-body-row">
-                                    <ui:VisualElement name="bunker-vehicle-icon" class="vehicle-parts-icon" />
-                                    <ui:VisualElement class="vehicle-body-copy">
-                                        <ui:Label name="bunker-vehicle-desc" text="Hebt im Tab EINSATZ die Fahrzeug-Sperre für die äußeren Sperrzonen (Sektor 04 Klinik, Sektor 05 Bahnhof, Sektor 06 Chemiepark) dauerhaft auf." class="module-desc module-desc-compact" />
-                                        <ui:VisualElement name="bunker-vehicle-reqs-list" class="vehicle-reqs-row" />
+                                    <ui:VisualElement class="vehicle-body-row">
+                                        <ui:VisualElement name="bunker-vehicle-icon" class="vehicle-parts-icon" />
+                                        <ui:VisualElement class="vehicle-body-copy">
+                                            <ui:Label name="bunker-vehicle-desc" text="Hebt im Tab EINSATZ die Fahrzeug-Sperre für die äußeren Sperrzonen (Sektor 04 Klinik, Sektor 05 Bahnhof, Sektor 06 Chemiepark) dauerhaft auf." class="module-desc module-desc-compact" />
+                                            <ui:VisualElement name="bunker-vehicle-reqs-list" class="vehicle-reqs-row" />
+                                        </ui:VisualElement>
                                     </ui:VisualElement>
                                     <ui:Button name="bunker-unlock-vehicle-btn" text="FAHRZEUG FREISCHALTEN" class="primary-button vehicle-unlock-btn" />
                                 </ui:VisualElement>
                             </ui:VisualElement>
-                        </ui:VisualElement>
+                        </ui:ScrollView>
                     </ui:VisualElement>
+
+                    <!-- Right (~66%): 100% Open 3D Bunker Stage -->
+                    <ui:VisualElement class="bunker-stage-open" picking-mode="Ignore" />
                 </ui:VisualElement>
 
                 <!-- =========================================================== -->
@@ -776,7 +722,6 @@
                     <!-- Floating Top Crew & Rations Header -->
                     <ui:VisualElement class="stage-floating-top-bar glass-panel">
                         <ui:VisualElement class="panel-title-stack">
-                            <ui:Label text="SPEZIALISTEN-QUARTIER · BONI AKTIV BEI VOLLER VERSORGUNG" class="panel-eyebrow" />
                             <ui:Label text="BUNKER-CREW &amp; VERSORGUNG" class="panel-heading" />
                         </ui:VisualElement>
                         <ui:VisualElement class="header-pill-group">
@@ -830,11 +775,7 @@
                     <ui:VisualElement class="traders-right-drawer glass-panel">
                         <ui:VisualElement class="panel-header-row compact-header">
                             <ui:VisualElement class="panel-title-stack">
-                                <ui:Label text="FRAKTIONEN &amp; HANDELSKONTAKTE" class="panel-eyebrow" />
-                                <ui:Label text="HÄNDLER · KAUF, VERKAUF &amp; REPUTATION" class="panel-heading" />
-                            </ui:VisualElement>
-                            <ui:VisualElement class="header-pill-group">
-                                <ui:Label name="trader-stash-cells-pill" text="STASH FREI: UNBEGRENZT" class="micro-pill micro-pill-moss micro-pill-last" />
+                                <ui:Label text="HANDEL &amp; AUFTRÄGE" class="panel-heading" />
                             </ui:VisualElement>
                         </ui:VisualElement>
 
@@ -852,7 +793,6 @@
                                             <ui:Label name="trader-contract-ready-trader_medic" text="BEREIT" class="trader-ready-badge hidden" picking-mode="Ignore" />
                                         </ui:VisualElement>
                                         <ui:Label name="trader-name-trader_medic" text="Dr. Mara Lindner" class="trader-name trader-name-compact" picking-mode="Ignore" />
-                                        <ui:Label name="trader-spec-trader_medic" text="Gegenmittel · Feldmedizin · Proviant" class="trader-spec" picking-mode="Ignore" />
                                     </ui:VisualElement>
                                 </ui:VisualElement>
                                 <ui:VisualElement class="rep-row" picking-mode="Ignore">
@@ -877,7 +817,6 @@
                                             <ui:Label name="trader-contract-ready-trader_tech" text="BEREIT" class="trader-ready-badge hidden" picking-mode="Ignore" />
                                         </ui:VisualElement>
                                         <ui:Label name="trader-name-trader_tech" text="Tarek Novak" class="trader-name trader-name-compact" picking-mode="Ignore" />
-                                        <ui:Label name="trader-spec-trader_tech" text="Technik · Ersatzteile · Fahrzeug-Komponenten" class="trader-spec" picking-mode="Ignore" />
                                     </ui:VisualElement>
                                 </ui:VisualElement>
                                 <ui:VisualElement class="rep-row" picking-mode="Ignore">
@@ -902,7 +841,6 @@
                                             <ui:Label name="trader-contract-ready-trader_quartermaster" text="BEREIT" class="trader-ready-badge hidden" picking-mode="Ignore" />
                                         </ui:VisualElement>
                                         <ui:Label name="trader-name-trader_quartermaster" text="Hagen Brandt" class="trader-name trader-name-compact" picking-mode="Ignore" />
-                                        <ui:Label name="trader-spec-trader_quartermaster" text="Waffen · 9mm Munition · Einsatz-Nachschub" class="trader-spec" picking-mode="Ignore" />
                                     </ui:VisualElement>
                                 </ui:VisualElement>
                                 <ui:VisualElement class="rep-row" picking-mode="Ignore">
@@ -997,19 +935,18 @@
                         <ui:VisualElement class="crafting-left-panel glass-panel">
                             <ui:VisualElement class="panel-header-row compact-header">
                                 <ui:VisualElement class="panel-title-stack">
-                                    <ui:Label text="BUNKER-WERKSTATT // HERSTELLUNG" class="panel-eyebrow" />
-                                    <ui:Label text="CRAFTING-REZEPTE" class="panel-heading" />
+                                    <ui:Label text="CRAFTING" class="panel-heading" />
                                 </ui:VisualElement>
                                 <ui:VisualElement class="header-pill-group">
                                     <ui:Label name="crafting-workbench-pill" text="WERKBANK ST. 1" class="micro-pill micro-pill-amber" />
-                                    <ui:Label name="crafting-medbay-pill" text="MEDBAY ST. 1" class="micro-pill micro-pill-moss" />
-                                    <ui:Label name="crafting-stash-cells-pill" text="FREI: UNBEGRENZT" class="micro-pill micro-pill-last" />
+                                    <ui:Label name="crafting-medbay-pill" text="MEDBAY ST. 1" class="micro-pill micro-pill-moss micro-pill-last" />
                                 </ui:VisualElement>
                             </ui:VisualElement>
 
-                            <!-- Live Search (#178) -->
+                            <!-- Live Search (#255) -->
                             <ui:VisualElement class="crafting-search-row">
-                                <ui:TextField name="crafting-search-input" class="crafting-search-input" placeholder-text="Rezept suchen..." value="" max-length="48" />
+                                <ui:TextField name="crafting-search-input" class="crafting-search-input" placeholder-text="Rezept suchen..." value="" max-length="48" focusable="true" />
+                                <ui:Button name="crafting-search-clear-btn" text="×" class="ghost-button crafting-search-clear-btn hidden" />
                             </ui:VisualElement>
 
                             <ui:VisualElement name="crafting-feedback-banner" class="econ-feedback-banner compact-feedback-banner hidden">
@@ -1038,11 +975,7 @@
                             <ui:VisualElement class="crafting-materials-dock glass-panel">
                                 <ui:VisualElement class="panel-header-row compact-header">
                                     <ui:VisualElement class="panel-title-stack">
-                                        <ui:Label text="LAGER-BESTAND // ROHSTOFFE" class="panel-eyebrow" />
                                         <ui:Label text="CRAFTING-MATERIALIEN" class="panel-heading panel-heading-sm" />
-                                    </ui:VisualElement>
-                                    <ui:VisualElement class="header-pill-group">
-                                        <ui:Label text="LIVE STASH" class="micro-pill micro-pill-moss micro-pill-last" />
                                     </ui:VisualElement>
                                 </ui:VisualElement>
                                 <ui:VisualElement name="crafting-materials-summary" class="craft-materials-grid craft-materials-grid-3col" />
@@ -1060,10 +993,9 @@
                         <ui:VisualElement class="char-left-dossier glass-panel">
                             <ui:VisualElement class="panel-header-row compact-header">
                                 <ui:VisualElement class="panel-title-stack">
-                                    <ui:Label text="PROTAGONISTEN-AKTE" class="panel-eyebrow" />
                                     <ui:Label name="char-profile-name" text="ÜBERLEBENDER" class="panel-heading" />
                                 </ui:VisualElement>
-                                <ui:Label name="char-status-pill" text="EINSATZBEREIT" class="status-pill pill-ready" />
+                                <ui:Label name="char-status-pill" text="EINSATZBEREIT" class="status-pill pill-ready status-pill-last" />
                             </ui:VisualElement>
 
                             <!-- Progressive XP & Dynamic Rank -->
@@ -1115,11 +1047,6 @@
                                 <ui:ScrollView name="char-active-bonuses-scroll" class="char-bonuses-scroll char-bonuses-scroll-tall">
                                     <ui:VisualElement name="char-active-bonuses-list" class="char-bonuses-list" />
                                 </ui:ScrollView>
-                                <ui:VisualElement class="char-origin-strip">
-                                    <ui:Label text="DIENSTAKTE: ZIVILSCHUTZ-ERSTHELFER" class="trait-name trait-amber" />
-                                    <ui:Label name="char-dossier-identity-line" text="Viktor · Einsatzleiter Bunker 04 · Aktive Akte" class="trait-desc" />
-                                    <ui:Button name="char-open-crew-btn" text="Zu Crew &amp; Versorgung →" class="ghost-button cross-link-btn" />
-                                </ui:VisualElement>
                             </ui:VisualElement>
                         </ui:VisualElement>
 
@@ -1131,7 +1058,6 @@
                             <ui:VisualElement class="char-skills-top-header">
                                 <ui:VisualElement class="char-skills-title-bar">
                                     <ui:VisualElement class="panel-title-stack">
-                                        <ui:Label text="SPEZIALISIERUNG // PROGRESSION v2" class="panel-eyebrow" />
                                         <ui:Label text="FÄHIGKEITEN &amp; MEISTERSCHAFTEN" class="panel-heading" />
                                     </ui:VisualElement>
                                     <ui:Button name="char-respec-button" text="ZURÜCKSETZEN (100 CR)" class="ghost-button char-respec-btn" />
@@ -1157,6 +1083,9 @@
                                 <ui:Button name="skill-filter-556" text="5.56" class="filter-pill skill-filter-pill" />
                                 <ui:Button name="skill-filter-precision" text="DMR/SNIPER" class="filter-pill skill-filter-pill filter-pill-last" />
                             </ui:VisualElement>
+
+                            <!-- Compact Weapon Legend Bar (#258: shown for Melee / Firearms filters) -->
+                            <ui:VisualElement name="skill-weapon-legend-bar" class="skill-weapon-legend-bar hidden" />
 
                             <ui:VisualElement name="char-feedback-banner" class="econ-feedback-banner compact-feedback-banner hidden">
                                 <ui:Label name="char-feedback-text" text="" class="econ-feedback-text" />
@@ -1198,7 +1127,6 @@
                     <ui:VisualElement class="coop-top-dock glass-panel">
                         <ui:VisualElement class="panel-header-row compact-header">
                             <ui:VisualElement class="panel-title-stack">
-                                <ui:Label text="EINSATZ-SCHLEUSE // KOOPERATIV-EINSATZ (2–4 SPIELER)" class="panel-eyebrow" />
                                 <ui:Label text="CO-OP EINSATZ-LOBBY" class="panel-heading panel-heading-sm" />
                             </ui:VisualElement>
                             <ui:VisualElement class="header-pill-group">

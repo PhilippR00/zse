@@ -445,7 +445,7 @@
       "gridWidth": 1,
       "gridHeight": 1,
       "weightKg": 0.35,
-      "description": "Sterile Reagenzien und Wirkstoffe für Sanitätsstation-Ausbau und Gegenmittel-Synthese."
+      "description": "Sterile Reagenzien und Wirkstoffe für Medbay-Ausbau und Gegenmittel-Synthese."
     },
     {
       "id": "loot_vehicle_parts",

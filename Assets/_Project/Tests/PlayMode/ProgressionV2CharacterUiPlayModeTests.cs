@@ -604,50 +604,57 @@ namespace ZSE.Tests.PlayMode
             VisualElement bonusesList = rootVisualElement.Q("char-active-bonuses-list");
             Assert.That(bonusesList, Is.Not.Null);
 
-            VisualElement jumpRow = null;
-            VisualElement prevRow = null;
-            foreach (VisualElement row in bonusesList.Query(className: "char-bonus-row").ToList())
+            VisualElement jumpCard = null;
+            Label jumpChip = null;
+            VisualElement prevCard = null;
+            foreach (VisualElement card in bonusesList.Query(className: "bonus-entry-card").ToList())
             {
-                Assert.That(row.layout.width, Is.GreaterThan(0f));
-                Assert.That(row.layout.height, Is.GreaterThan(0f));
-                if (prevRow != null)
+                Assert.That(card.layout.width, Is.GreaterThan(0f));
+                Assert.That(card.layout.height, Is.GreaterThan(0f));
+                if (prevCard != null)
                 {
-                    Assert.That(prevRow.worldBound.yMax, Is.LessThanOrEqualTo(row.worldBound.yMin + 1.5f),
-                        "Dossier bonus rows overlap vertically.");
+                    Assert.That(prevCard.worldBound.yMax, Is.LessThanOrEqualTo(card.worldBound.yMin + 1.5f),
+                        "Dossier bonus entry cards overlap vertically.");
                 }
-                prevRow = row;
+                prevCard = card;
 
-                Label textLbl = row.Q<Label>(className: "char-bonus-text");
-                if (textLbl != null && textLbl.text.IndexOf("Sprung-Stamina", StringComparison.Ordinal) >= 0)
+                foreach (Label chip in card.Query<Label>(className: "bonus-stat-chip").ToList())
                 {
-                    jumpRow = row;
+                    if (chip.text.IndexOf("Sprung-Stamina", StringComparison.Ordinal) >= 0)
+                    {
+                        jumpCard = card;
+                        jumpChip = chip;
+                        break;
+                    }
                 }
             }
 
-            Assert.That(jumpRow, Is.Not.Null, "Dossier active bonuses must contain a 'Sprung-Stamina' row.");
-            ScrollView scrollView = jumpRow.GetFirstAncestorOfType<ScrollView>();
+            Assert.That(jumpCard, Is.Not.Null, "Dossier active bonuses must contain a .bonus-entry-card with a 'Sprung-Stamina' chip.");
+            Assert.That(jumpChip, Is.Not.Null);
+            ScrollView scrollView = jumpCard.GetFirstAncestorOfType<ScrollView>();
             if (scrollView != null)
             {
-                scrollView.ScrollTo(jumpRow);
+                scrollView.ScrollTo(jumpCard);
                 simulate.FrameUpdate();
             }
 
-            Label tagLbl = jumpRow.Q<Label>(className: "char-bonus-row-tag");
-            Label jumpTextLbl = jumpRow.Q<Label>(className: "char-bonus-text");
+            Label titleLbl = jumpCard.Q<Label>(className: "bonus-entry-title");
+            Label tagLbl = jumpCard.Q<Label>(className: "char-bonus-row-tag");
+            Assert.That(titleLbl, Is.Not.Null);
             Assert.That(tagLbl, Is.Not.Null);
-            Assert.That(jumpTextLbl, Is.Not.Null);
-            Assert.That(jumpTextLbl.text, Does.Contain(expectedReductionText));
+            Assert.That(jumpChip.text, Does.Contain(expectedReductionText));
+            Assert.That(titleLbl.layout.width, Is.GreaterThan(0f));
             Assert.That(tagLbl.layout.width, Is.GreaterThan(0f));
-            Assert.That(jumpTextLbl.layout.width, Is.GreaterThan(0f));
-            Assert.That(jumpTextLbl.layout.height, Is.GreaterThan(0f));
-            Assert.That(tagLbl.worldBound.xMax, Is.LessThanOrEqualTo(jumpTextLbl.worldBound.xMin + 1.5f),
-                "Dossier source tag overlaps 'Sprung-Stamina' bonus text.");
-            Assert.That(jumpTextLbl.worldBound.xMax, Is.LessThanOrEqualTo(jumpRow.worldBound.xMax + 1.5f),
-                "'Sprung-Stamina' bonus text clipped horizontally inside dossier row.");
-            Assert.That(jumpTextLbl.worldBound.yMax, Is.LessThanOrEqualTo(jumpRow.worldBound.yMax + 1.5f),
-                "'Sprung-Stamina' bonus text clipped vertically inside dossier row.");
-            Assert.That(jumpRow.layout.height, Is.GreaterThanOrEqualTo(jumpTextLbl.layout.height),
-                "Dossier 'Sprung-Stamina' row height truncates bonus text.");
+            Assert.That(jumpChip.layout.width, Is.GreaterThan(0f));
+            Assert.That(jumpChip.layout.height, Is.GreaterThan(0f));
+            Assert.That(titleLbl.worldBound.xMax, Is.LessThanOrEqualTo(tagLbl.worldBound.xMin + 1.5f),
+                "Dossier bonus card title overlaps source tag.");
+            Assert.That(jumpChip.worldBound.xMax, Is.LessThanOrEqualTo(jumpCard.worldBound.xMax + 1.5f),
+                "'Sprung-Stamina' bonus chip clipped horizontally inside dossier card.");
+            Assert.That(jumpChip.worldBound.yMax, Is.LessThanOrEqualTo(jumpCard.worldBound.yMax + 1.5f),
+                "'Sprung-Stamina' bonus chip clipped vertically inside dossier card.");
+            Assert.That(jumpCard.layout.height, Is.GreaterThanOrEqualTo(jumpChip.layout.height),
+                "Dossier 'Sprung-Stamina' card height truncates bonus chip.");
         }
 
         private static (GameObject camGo, GameObject hubGo, HubBunkerUiController ui, PanelRenderer pr) CreateHubUi()

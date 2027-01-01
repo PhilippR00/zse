@@ -145,8 +145,8 @@ namespace ZSE.Tests.PlayMode
             Assert.That(rootVisualElement.Q<Label>("loadout-firearm-status-pill").text, Is.EqualTo("AUSGERÜSTET"));
             Assert.That(rootVisualElement.Q<Label>("loadout-melee-title").text, Is.EqualTo("12G Pump-Action Schrotflinte"));
             Assert.That(rootVisualElement.Q<Label>("loadout-firearm-title").text, Is.EqualTo("9mm Maschinenpistole"));
-            Assert.That(rootVisualElement.Q<Label>("slot-melee-value").text, Does.Contain("12G Pump-Action Schrotflinte"));
-            Assert.That(rootVisualElement.Q<Label>("slot-firearm-value").text, Does.Contain("9mm Maschinenpistole"));
+            Assert.That(rootVisualElement.Q("slot-melee-value"), Is.Null, "Legacy paperdoll #slot-melee-value must be removed (#251).");
+            Assert.That(rootVisualElement.Q("slot-firearm-value"), Is.Null, "Legacy paperdoll #slot-firearm-value must be removed (#251).");
             Assert.That(rootVisualElement.Q<Label>("stash-equipped-badge-" + slot1ShotgunInstId), Is.Not.Null);
             Assert.That(rootVisualElement.Q<Label>("stash-equipped-badge-" + slot2SmgInstId), Is.Not.Null);
             Assert.That(rootVisualElement.Q<Label>("loadout-fists-auto-badge").ClassListContains("hidden"), Is.False);

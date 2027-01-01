@@ -202,7 +202,6 @@ namespace ZSE.Game.Runtime
             ProfileSaveRecord active = _catalog != null ? _catalog.ActiveProfile : null;
             int credits = _session != null ? _session.Profile.Credits : (active != null ? active.Credits : 0);
             int xp = _session != null ? _session.Profile.Xp : (active != null ? active.Xp : 0);
-            int raids = _session != null ? _session.Profile.RaidsCompleted : (active != null ? active.RaidsCompleted : 0);
             bool infected = IsCurrentlyInfected();
 
             if (_hubProfileName != null)
@@ -218,11 +217,6 @@ namespace ZSE.Game.Runtime
             if (_hubXpValue != null)
             {
                 _hubXpValue.text = string.Format(CultureInfo.InvariantCulture, "{0} XP", xp);
-            }
-
-            if (_hubRaidsValue != null)
-            {
-                _hubRaidsValue.text = string.Format(CultureInfo.InvariantCulture, "RAIDS {0}", raids);
             }
 
             SetVisible(_hubInfectionPill, infected);
@@ -310,14 +304,23 @@ namespace ZSE.Game.Runtime
             _selectedSectorId = selected.SectorId;
             SectorDeployCheck deployCheck = EvaluateCurrentSectorDeployment();
 
-            if (_deploySectorCode != null)
+            int sectorNumber = 1;
+            for (int s = 0; s < catalog.Sectors.Count; s++)
             {
-                _deploySectorCode.text = selected.Code;
+                if (ReferenceEquals(catalog.Sectors[s], selected))
+                {
+                    sectorNumber = s + 1;
+                    break;
+                }
             }
 
             if (_deploySectorName != null)
             {
-                _deploySectorName.text = selected.DisplayName;
+                _deploySectorName.text = string.Format(
+                    CultureInfo.InvariantCulture,
+                    "SEKTOR {0:00} · {1}",
+                    sectorNumber,
+                    selected.DisplayName);
             }
 
             if (_deploySectorSubtitle != null)
@@ -606,7 +609,7 @@ namespace ZSE.Game.Runtime
                         SetVisible(_deployBlockerActionBtn, isDanger);
                         if (isInfectedBlock)
                         {
-                            _deployBlockerActionBtn.text = "Sanitätsstation öffnen →";
+                            _deployBlockerActionBtn.text = "Medbay öffnen →";
                         }
                         else if (isVehicleBlock)
                         {
@@ -740,7 +743,7 @@ namespace ZSE.Game.Runtime
                 topRow.AddToClassList("sector-pin-top-row");
                 topRow.pickingMode = PickingMode.Ignore;
 
-                string shortNum = string.Format(CultureInfo.InvariantCulture, "{0:00}", i + 1);
+                string shortNum = string.Format(CultureInfo.InvariantCulture, "SEKTOR {0:00}", i + 1);
                 var numLabel = new Label(shortNum);
                 numLabel.AddToClassList("sector-pin-num");
                 numLabel.pickingMode = PickingMode.Ignore;

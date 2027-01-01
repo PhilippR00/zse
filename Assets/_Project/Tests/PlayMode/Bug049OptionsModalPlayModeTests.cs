@@ -522,21 +522,23 @@ namespace ZSE.Tests.PlayMode
             // 5. Verify Hub Topbar layout safety for OPTIONEN button
             VisualElement topBar = hubUi.Root.Q("hub-top-bar");
             VisualElement navStrip = hubUi.Root.Q("hub-nav-strip");
-            Label raidsBadge = hubUi.Root.Q<Label>("hub-raids-value");
+            Label xpBadge = hubUi.Root.Q<Label>("hub-xp-value");
             Button hubOptBtn = hubUi.Root.Q<Button>("hub-options-button");
 
+            Assert.That(hubUi.Root.Q("hub-raids-value"), Is.Null, "Legacy #hub-raids-value badge must be removed from Hub topbar.");
             Assert.That(topBar, Is.Not.Null);
+            Assert.That(xpBadge, Is.Not.Null, "Hub topbar XP badge missing.");
             Assert.That(hubOptBtn, Is.Not.Null, "Hub topbar OPTIONEN button missing.");
             Rect barRect = topBar.worldBound;
             Rect btnRect = hubOptBtn.worldBound;
             Rect navRect = navStrip.worldBound;
-            Rect raidsRect = raidsBadge.worldBound;
+            Rect xpRect = xpBadge.worldBound;
 
             Assert.That(btnRect.width, Is.GreaterThanOrEqualTo(60f), $"Hub OPTIONEN button collapsed: {btnRect.width:F1}px");
             Assert.That(btnRect.height, Is.GreaterThanOrEqualTo(24f), $"Hub OPTIONEN button squished: {btnRect.height:F1}px");
             Assert.That(btnRect.xMax, Is.LessThanOrEqualTo(barRect.xMax + 1.5f), "Hub OPTIONEN button clipped on right edge of topbar.");
-            Assert.That(btnRect.xMin, Is.GreaterThanOrEqualTo(raidsRect.xMax - 1.5f), "Hub OPTIONEN button overlaps raids badge.");
-            Assert.That(navRect.xMax, Is.LessThanOrEqualTo(raidsRect.xMin + 1.5f), "Hub nav strip overlaps resource badges.");
+            Assert.That(btnRect.xMin, Is.GreaterThanOrEqualTo(xpRect.xMax - 1.5f), "Hub OPTIONEN button overlaps XP badge.");
+            Assert.That(navRect.xMax, Is.LessThanOrEqualTo(xpRect.xMin + 1.5f), "Hub nav strip overlaps resource badges.");
 
             // 6. Open Options from Hub Topbar, verify Windowed persisted, toggle back to Fullscreen
             ClickButton(hubOptBtn);

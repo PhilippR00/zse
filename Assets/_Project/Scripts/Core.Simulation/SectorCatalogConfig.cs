@@ -324,7 +324,7 @@ namespace ZSE.Core.Simulation
                 return new SectorDeployCheck(
                     canDeploy: false,
                     reasonCode: SectorDeployCheck.CodeInfectedInHub,
-                    reasonMessageDe: "Quarantäne-Sperre aktiv: Infektion muss erst in der Sanitätsstation behandelt werden.");
+                    reasonMessageDe: "Quarantäne-Sperre aktiv: Infektion muss erst in der Medbay behandelt werden.");
             }
 
             if (sector.TravelMode == SectorTravelMode.Vehicle && !hasVehicle)

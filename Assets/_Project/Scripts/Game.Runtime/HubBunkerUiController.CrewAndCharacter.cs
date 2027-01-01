@@ -270,11 +270,8 @@ namespace ZSE.Game.Runtime
             var sumHeader = new VisualElement();
             sumHeader.AddToClassList("module-card-top");
             var sumTitleStack = new VisualElement();
-            var sumEye = new Label("VERSORGUNG & BILANZ");
-            sumEye.AddToClassList("crew-role-eyebrow");
             var sumTitle = new Label("GESAMT-BILANZ");
             sumTitle.AddToClassList("crew-role-name");
-            sumTitleStack.Add(sumEye);
             sumTitleStack.Add(sumTitle);
 
             var sumPill = new Label();
@@ -328,14 +325,20 @@ namespace ZSE.Game.Runtime
                 runwayLine.AddToClassList("crew-summary-line");
                 sumList.Add(runwayLine);
 
+                var activeRoleTitles = new List<string>(activeCount);
                 for (int i = 0; i < roles.Count; i++)
                 {
                     if (profile != null && profile.HasCrewRole(roles[i].RoleId))
                     {
-                        var line = new Label(string.Format(CultureInfo.InvariantCulture, "• {0}: {1}", roles[i].RoleTitle, roles[i].BonusSummaryDe));
-                        line.AddToClassList("crew-summary-line");
-                        sumList.Add(line);
+                        activeRoleTitles.Add(roles[i].RoleTitle);
                     }
+                }
+
+                if (activeRoleTitles.Count > 0)
+                {
+                    var activeRolesLine = new Label("Aktiv: " + string.Join(" · ", activeRoleTitles));
+                    activeRolesLine.AddToClassList("crew-summary-line");
+                    sumList.Add(activeRolesLine);
                 }
             }
 
@@ -402,13 +405,6 @@ namespace ZSE.Game.Runtime
             string rankTitle = PlayerLevelCurve.GetRankTitleDe(progress.Level).ToUpperInvariant();
 
             if (_charProfileName != null) _charProfileName.text = displayName.ToUpperInvariant();
-            if (_charDossierIdentityLine != null)
-            {
-                _charDossierIdentityLine.text = string.Format(
-                    CultureInfo.InvariantCulture,
-                    "{0} · Einsatzleiter Bunker 04 · Aktive Akte",
-                    displayName);
-            }
 
             if (_charLevelBox != null)
             {
@@ -572,7 +568,38 @@ namespace ZSE.Game.Runtime
             if (_skillFilter556Btn != null) _skillFilter556Btn.EnableInClassList("filter-pill-active", _activeFirearmsFilter == FirearmsSkillFilter.Carbine556);
             if (_skillFilterPrecisionBtn != null) _skillFilterPrecisionBtn.EnableInClassList("filter-pill-active", _activeFirearmsFilter == FirearmsSkillFilter.Precision);
 
-            RenderSkillTree(_skillTreeContent, _activeSkillDiscipline, activeBranchSpent, profile, csCfg);
+            WeaponCatalogConfig weaponCatalog = _session != null && _session.WeaponCatalog != null
+                ? _session.WeaponCatalog
+                : WeaponCatalogConfig.Default();
+            RenderSkillWeaponLegendBar(weaponCatalog);
+            RenderSkillTree(_skillTreeContent, _activeSkillDiscipline, activeBranchSpent, profile, csCfg, weaponCatalog);
+        }
+
+        private sealed class BonusCardGroup
+        {
+            public readonly string Title;
+            public readonly bool IsWeaponClass;
+            public readonly List<BonusChipEntry> Chips = new List<BonusChipEntry>(4);
+            public bool HasSkill;
+            public bool HasCrew;
+
+            public BonusCardGroup(string title, bool isWeaponClass = false)
+            {
+                Title = title;
+                IsWeaponClass = isWeaponClass;
+            }
+        }
+
+        private readonly struct BonusChipEntry
+        {
+            public readonly string Text;
+            public readonly bool IsCrew;
+
+            public BonusChipEntry(string text, bool isCrew)
+            {
+                Text = text;
+                IsCrew = isCrew;
+            }
         }
 
         private void RenderGroupedActiveBonuses(PlayerProgressionModifiers mods)
@@ -594,66 +621,215 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            string lastCategory = null;
+            var groups = new List<BonusCardGroup>(entries.Count);
+            var groupIndexByCategory = new Dictionary<string, int>(StringComparer.Ordinal);
+
             for (int i = 0; i < entries.Count; i++)
             {
                 ActiveBonusEntry entry = entries[i];
-                if (!string.Equals(lastCategory, entry.CategoryDe, StringComparison.Ordinal))
+                string normalizedSource = NormalizeBonusSourceTag(entry.SourceTag);
+                bool hasSkill = normalizedSource.IndexOf("SKILL", StringComparison.Ordinal) >= 0;
+                bool hasCrew = normalizedSource.IndexOf("CREW", StringComparison.Ordinal) >= 0;
+
+                if (string.Equals(entry.CategoryDe, "Waffenklasse", StringComparison.Ordinal))
                 {
-                    var groupHdr = new Label(entry.CategoryDe.ToUpperInvariant());
+                    int colonIdx = entry.TextDe != null ? entry.TextDe.IndexOf(':') : -1;
+                    string title = colonIdx > 0 ? entry.TextDe.Substring(0, colonIdx).Trim() : "Waffenklasse";
+                    string chipsRaw = colonIdx > 0 ? entry.TextDe.Substring(colonIdx + 1).Trim() : (entry.TextDe ?? string.Empty);
+
+                    var weaponGroup = new BonusCardGroup(title, isWeaponClass: true)
+                    {
+                        HasSkill = hasSkill,
+                        HasCrew = hasCrew
+                    };
+                    string[] parts = chipsRaw.Split(new[] { " · " }, StringSplitOptions.RemoveEmptyEntries);
+                    for (int p = 0; p < parts.Length; p++)
+                    {
+                        string chipText = parts[p].Trim();
+                        if (!string.IsNullOrEmpty(chipText))
+                        {
+                            weaponGroup.Chips.Add(new BonusChipEntry(chipText, hasCrew));
+                        }
+                    }
+
+                    if (weaponGroup.Chips.Count > 0)
+                    {
+                        groups.Add(weaponGroup);
+                    }
+                    continue;
+                }
+
+                string categoryKey = string.IsNullOrWhiteSpace(entry.CategoryDe) ? "Allgemein" : entry.CategoryDe.Trim();
+                if (!groupIndexByCategory.TryGetValue(categoryKey, out int groupIdx))
+                {
+                    groupIdx = groups.Count;
+                    groupIndexByCategory[categoryKey] = groupIdx;
+                    groups.Add(new BonusCardGroup(categoryKey));
+                }
+
+                BonusCardGroup group = groups[groupIdx];
+                group.HasSkill |= hasSkill;
+                group.HasCrew |= hasCrew;
+                if (!string.IsNullOrWhiteSpace(entry.TextDe))
+                {
+                    group.Chips.Add(new BonusChipEntry(entry.TextDe.Trim(), hasCrew));
+                }
+            }
+
+            bool weaponGroupHeaderAdded = false;
+            for (int g = 0; g < groups.Count; g++)
+            {
+                BonusCardGroup group = groups[g];
+                if (group.IsWeaponClass && !weaponGroupHeaderAdded)
+                {
+                    var groupHdr = new Label("WAFFENKLASSE");
                     groupHdr.AddToClassList("char-bonus-group-header");
-                    if (lastCategory == null)
+                    if (g == 0)
                     {
                         groupHdr.AddToClassList("char-bonus-group-header-first");
                     }
                     _charActiveBonusesList.Add(groupHdr);
-                    lastCategory = entry.CategoryDe;
+                    weaponGroupHeaderAdded = true;
                 }
 
-                var row = new VisualElement();
-                row.AddToClassList("char-bonus-row");
+                var card = new VisualElement();
+                card.AddToClassList("bonus-entry-card");
 
-                string normalizedSource = NormalizeBonusSourceTag(entry.SourceTag);
-                var tagLbl = new Label(normalizedSource);
+                var header = new VisualElement();
+                header.AddToClassList("bonus-entry-header");
+
+                var titleLbl = new Label(group.Title);
+                titleLbl.AddToClassList("bonus-entry-title");
+                header.Add(titleLbl);
+
+                string badgeSource = (group.HasSkill && group.HasCrew)
+                    ? "SKILL+CREW"
+                    : (group.HasCrew ? "CREW" : "SKILL");
+                var tagLbl = new Label(badgeSource);
                 tagLbl.AddToClassList("item-status-tag");
                 tagLbl.AddToClassList("char-bonus-row-tag");
-                if (normalizedSource == "[SKILL+CREW]")
+                if (badgeSource == "SKILL+CREW")
                 {
                     tagLbl.AddToClassList("char-bonus-tag-both");
                 }
-                else if (normalizedSource == "[CREW]")
+                else if (badgeSource == "CREW")
                 {
                     tagLbl.AddToClassList("item-status-equipped");
                 }
+                header.Add(tagLbl);
 
-                var lbl = new Label(entry.TextDe);
-                lbl.AddToClassList("char-bonus-text");
-                row.Add(tagLbl);
-                row.Add(lbl);
-                _charActiveBonusesList.Add(row);
+                var chipsWrap = new VisualElement();
+                chipsWrap.AddToClassList("bonus-chips-wrap");
+                for (int c = 0; c < group.Chips.Count; c++)
+                {
+                    BonusChipEntry chipEntry = group.Chips[c];
+                    var chipLbl = new Label(chipEntry.Text);
+                    chipLbl.AddToClassList("bonus-stat-chip");
+                    chipLbl.AddToClassList(chipEntry.IsCrew ? "bonus-stat-chip-crew" : "bonus-stat-chip-positive");
+                    chipsWrap.Add(chipLbl);
+                }
+
+                card.Add(header);
+                card.Add(chipsWrap);
+                _charActiveBonusesList.Add(card);
             }
+        }
+
+        private void RenderSkillWeaponLegendBar(WeaponCatalogConfig weaponCatalog)
+        {
+            if (_skillWeaponLegendBar == null)
+            {
+                return;
+            }
+
+            _skillWeaponLegendBar.Clear();
+            WeaponCatalogConfig catalog = weaponCatalog ?? WeaponCatalogConfig.Default();
+
+            if (_activeSkillDiscipline == SkillDiscipline.MeleeAndStrength)
+            {
+                AddSkillWeaponLegendRow(
+                    "LEICHTE KLINGEN",
+                    catalog.FormatWeaponNamesForClass(WeaponClass.MeleeLight));
+                AddSkillWeaponLegendRow(
+                    "SCHWERE WUCHT",
+                    catalog.FormatWeaponNamesForClass(WeaponClass.MeleeHeavy));
+                SetVisible(_skillWeaponLegendBar, true);
+                return;
+            }
+
+            if (_activeSkillDiscipline == SkillDiscipline.Firearms)
+            {
+                string key;
+                string weapons;
+                switch (_activeFirearmsFilter)
+                {
+                    case FirearmsSkillFilter.Shotgun12g:
+                        key = "12G SCHROT";
+                        weapons = catalog.FormatWeaponNamesForClass(WeaponClass.Shotgun);
+                        break;
+                    case FirearmsSkillFilter.Carbine556:
+                        key = "5.56 KARABINER";
+                        weapons = catalog.FormatWeaponNamesForClass(WeaponClass.Carbine);
+                        break;
+                    case FirearmsSkillFilter.Precision:
+                        key = "DMR / SNIPER";
+                        weapons = catalog.FormatWeaponNamesForClasses(new[] { WeaponClass.Dmr, WeaponClass.Sniper });
+                        break;
+                    default:
+                        key = "9MM CQB";
+                        weapons = catalog.FormatWeaponNamesForClasses(new[] { WeaponClass.Pistol, WeaponClass.Smg });
+                        break;
+                }
+
+                AddSkillWeaponLegendRow(key, weapons);
+                SetVisible(_skillWeaponLegendBar, true);
+                return;
+            }
+
+            SetVisible(_skillWeaponLegendBar, false);
+        }
+
+        private void AddSkillWeaponLegendRow(string keyLabel, string weaponNames)
+        {
+            if (_skillWeaponLegendBar == null || string.IsNullOrEmpty(weaponNames))
+            {
+                return;
+            }
+
+            var row = new VisualElement();
+            row.AddToClassList("skill-weapon-legend-row");
+
+            var keyLbl = new Label(keyLabel);
+            keyLbl.AddToClassList("skill-weapon-legend-key");
+
+            var valLbl = new Label(weaponNames);
+            valLbl.AddToClassList("skill-weapon-legend-val");
+
+            row.Add(keyLbl);
+            row.Add(valLbl);
+            _skillWeaponLegendBar.Add(row);
         }
 
         private static string NormalizeBonusSourceTag(string rawSource)
         {
             if (string.IsNullOrWhiteSpace(rawSource))
             {
-                return "[SKILL]";
+                return "SKILL";
             }
 
             string trimmed = rawSource.Trim().ToUpperInvariant();
             if (trimmed.IndexOf("CREW", StringComparison.Ordinal) >= 0 &&
                 trimmed.IndexOf("SKILL", StringComparison.Ordinal) >= 0)
             {
-                return "[SKILL+CREW]";
+                return "SKILL+CREW";
             }
 
             if (trimmed.IndexOf("CREW", StringComparison.Ordinal) >= 0)
             {
-                return "[CREW]";
+                return "CREW";
             }
 
-            return "[SKILL]";
+            return "SKILL";
         }
 
         private void RenderSkillTree(
@@ -661,7 +837,8 @@ namespace ZSE.Game.Runtime
             SkillDiscipline discipline,
             int spentInTree,
             PlayerProfileState profile,
-            CrewAndSkillsConfig csCfg)
+            CrewAndSkillsConfig csCfg,
+            WeaponCatalogConfig weaponCatalog)
         {
             if (container == null)
             {
@@ -769,10 +946,10 @@ namespace ZSE.Game.Runtime
                     }
 
                     bool hasSecond = (i + 1) < tierSkills.Count;
-                    row.Add(BuildSkillCard(tierSkills[i], profile, csCfg, tierGateSpent, isLastInRow: !hasSecond));
+                    row.Add(BuildSkillCard(tierSkills[i], profile, csCfg, weaponCatalog, tierGateSpent, isLastInRow: !hasSecond));
                     if (hasSecond)
                     {
-                        row.Add(BuildSkillCard(tierSkills[i + 1], profile, csCfg, tierGateSpent, isLastInRow: true));
+                        row.Add(BuildSkillCard(tierSkills[i + 1], profile, csCfg, weaponCatalog, tierGateSpent, isLastInRow: true));
                     }
 
                     section.Add(row);
@@ -786,6 +963,7 @@ namespace ZSE.Game.Runtime
             SkillDefinition skill,
             PlayerProfileState profile,
             CrewAndSkillsConfig csCfg,
+            WeaponCatalogConfig weaponCatalog,
             int spentInTree,
             bool isLastInRow)
         {
@@ -834,6 +1012,14 @@ namespace ZSE.Game.Runtime
             var pathBadge = new Label(pathText);
             pathBadge.AddToClassList("skill-path-badge");
             badgeRow.Add(pathBadge);
+
+            string targetWeaponsText = SkillTreeSystem.FormatSkillTargetWeaponsDe(skill, weaponCatalog);
+            if (!string.IsNullOrEmpty(targetWeaponsText))
+            {
+                var pathWeaponsLbl = new Label(targetWeaponsText);
+                pathWeaponsLbl.AddToClassList("skill-path-weapons");
+                badgeRow.Add(pathWeaponsLbl);
+            }
 
             if (skill.IsCapstone)
             {
