@@ -193,9 +193,6 @@ namespace ZSE.Game.Runtime
         private string _currentDeploySectorContractsSummary = string.Empty;
         private Label _deployTodHint;
         private Button _deployTimeOfDayButton;
-        private Button _deployEditLoadoutButton;
-        private Label _deployLoadoutSummary;
-        private VisualElement _deployLoadoutBadges;
         private VisualElement _deployBlockerBanner;
         private Label _deployBlockerTitle;
         private Label _deployBlockerText;
@@ -1363,9 +1360,6 @@ namespace ZSE.Game.Runtime
             _deployContractsList = Root.Q("deploy-contracts-list");
             _deployTodHint = Root.Q<Label>("deploy-tod-hint");
             _deployTimeOfDayButton = Root.Q<Button>("deploy-timeofday-button");
-            _deployEditLoadoutButton = Root.Q<Button>("deploy-edit-loadout-button");
-            _deployLoadoutSummary = Root.Q<Label>("deploy-loadout-summary");
-            _deployLoadoutBadges = Root.Q("deploy-loadout-badges");
             _deployBlockerBanner = Root.Q("deploy-blocker-banner");
             _deployBlockerTitle = Root.Q<Label>("deploy-blocker-title");
             _deployBlockerText = Root.Q<Label>("deploy-blocker-text");
@@ -1656,7 +1650,6 @@ namespace ZSE.Game.Runtime
             if (_hubOptionsButton != null) _hubOptionsButton.clicked += HandleOpenOptions;
             if (_hubInfectionPill != null) _hubInfectionPill.clicked += HandleJumpToMedbay;
             if (_deployTimeOfDayButton != null) _deployTimeOfDayButton.clicked += HandleToggleTimeOfDay;
-            if (_deployEditLoadoutButton != null) _deployEditLoadoutButton.clicked += HandleJumpToLoadout;
             if (_deployBlockerActionBtn != null) _deployBlockerActionBtn.clicked += HandleDeployBlockerAction;
             if (_deployStartRaidButton != null) _deployStartRaidButton.clicked += HandleStartRaid;
             if (_hubTreatButton != null) _hubTreatButton.clicked += HandleHubTreat;
@@ -1801,7 +1794,6 @@ namespace ZSE.Game.Runtime
             if (_hubOptionsButton != null) _hubOptionsButton.clicked -= HandleOpenOptions;
             if (_hubInfectionPill != null) _hubInfectionPill.clicked -= HandleJumpToMedbay;
             if (_deployTimeOfDayButton != null) _deployTimeOfDayButton.clicked -= HandleToggleTimeOfDay;
-            if (_deployEditLoadoutButton != null) _deployEditLoadoutButton.clicked -= HandleJumpToLoadout;
             if (_deployBlockerActionBtn != null) _deployBlockerActionBtn.clicked -= HandleDeployBlockerAction;
             if (_deployStartRaidButton != null) _deployStartRaidButton.clicked -= HandleStartRaid;
             if (_hubTreatButton != null) _hubTreatButton.clicked -= HandleHubTreat;
