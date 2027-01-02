@@ -9629,6 +9629,8 @@ public static class WorldCompilerEditor
             {
                 if (roomCellCount < 6)
                     return new[] { $"{PropV5IntRoot}/Prop_Fridge_V5.fbx", $"{PropRoot}/Prop_KitchenCounter_V3.fbx", $"{PropRoot}/Prop_LockerUnit_V3.fbx", $"{PropV5IntRoot}/Prop_Armchair_V5.fbx" };
+                if (roomCellCount >= 18)
+                    return new[] { $"{PropRoot}/Prop_DiningTableSet_V4.fbx", $"{PropV5IntRoot}/Prop_Fridge_V5.fbx", $"{PropRoot}/Prop_KitchenCounter_V3.fbx", $"{PropRoot}/Prop_Bed_V3.fbx", $"{PropRoot}/Prop_LockerUnit_V3.fbx", $"{PropV5IntRoot}/Prop_Armchair_V5.fbx" };
                 return new[] { $"{PropRoot}/Prop_DiningTableSet_V4.fbx", $"{PropV5IntRoot}/Prop_Fridge_V5.fbx", $"{PropRoot}/Prop_KitchenCounter_V3.fbx", $"{PropRoot}/Prop_LockerUnit_V3.fbx", $"{PropV5IntRoot}/Prop_Armchair_V5.fbx" };
             }
             if (rt.Contains("gym_locker"))

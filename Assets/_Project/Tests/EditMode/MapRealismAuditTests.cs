@@ -3814,8 +3814,11 @@ namespace ZSE.Tests.EditMode
                     $"{scenePath}: Expected >= 4 curated outdoor candidate slots, found {outdoorCandidates}.");
                 if (isV4)
                 {
-                    Assert.That(residentialCandidates, Is.GreaterThanOrEqualTo(10),
-                        $"{scenePath}: Pipeline v4 expected >= 10 residential CandidateLootSlots, found {residentialCandidates}.");
+                    bool isIndustrialOnlySector = scenePath.IndexOf("Map05_", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                                  scenePath.IndexOf("Map06_", StringComparison.OrdinalIgnoreCase) >= 0;
+                    int minResidentialCandidates = isIndustrialOnlySector ? 4 : 10;
+                    Assert.That(residentialCandidates, Is.GreaterThanOrEqualTo(minResidentialCandidates),
+                        $"{scenePath}: Pipeline v4 expected >= {minResidentialCandidates} residential CandidateLootSlots, found {residentialCandidates}.");
                 }
                 Assert.That(violations.Count, Is.EqualTo(0),
                     $"{scenePath}: Found {violations.Count} candidate loot slot placement violations:\n{FormatSample(violations)}");
