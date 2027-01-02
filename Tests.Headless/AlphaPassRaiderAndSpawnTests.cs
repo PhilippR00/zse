@@ -45,9 +45,10 @@ namespace ZSE.Core.Simulation.Tests
 
             string msg = RaiderOutpostChestLootPlanner.FormatLootSummaryDe(added, overflow, items.GetDisplayName);
             Assert.That(msg, Does.Contain("Außenposten-Truhe geöffnet!"));
-            Assert.That(msg, Does.Contain($"{items.GetDisplayName("mod_suppressor")} x1 (Secure)"));
+            Assert.That(msg, Does.Contain($"{items.GetDisplayName("mod_suppressor")} x1 (Schutzfach)"));
             Assert.That(msg, Does.Contain($"{items.GetDisplayName("ammo_762")} x16"));
-            Assert.That(msg, Does.Not.Contain($"{items.GetDisplayName("ammo_762")} x16 (Secure)"));
+            Assert.That(msg, Does.Not.Contain($"{items.GetDisplayName("ammo_762")} x16 (Schutzfach)"));
+            Assert.That(msg, Does.Not.Contain("(Secure)"));
             Assert.That(msg, Does.Contain("Vor der Truhe abgelegt (Rucksack voll):"));
             Assert.That(msg, Does.Contain($"{items.GetDisplayName("loot_med_kit")} x2"));
             Assert.That(msg, Does.Not.Contain("High-Tier-Beute erhalten"));

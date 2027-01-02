@@ -410,7 +410,7 @@ namespace ZSE.Game.Runtime
                                             _session.Config.TryGetItem(sourceItem.ItemId, out ItemDefinition splitDef) &&
                                             splitDef.IsRaidOnlyItem;
                 _inventoryOverlay?.SetFeedback(blockedRaidOnlySplit
-                    ? "Nur In-Raid — kann nicht im Secure Container verstaut werden!"
+                    ? "Nur im Einsatz — kann nicht im Schutzfach verstaut werden!"
                     : "Kein freier Platz zum Teilen!");
                 if (affectsEquippedAmmo)
                 {
@@ -908,7 +908,7 @@ namespace ZSE.Game.Runtime
                 ? (extracted
                     ? "EXTRAHIERT · Warte auf aktive Mitspieler … (Fortschritt gespeichert)"
                     : "GEFALLEN · Warte auf aktive Mitspieler … (Fortschritt gespeichert)")
-                : "Alle Mitspieler fertig · Stash & Profil aktualisiert";
+                : "Alle Mitspieler fertig · Lager & Profil aktualisiert";
 
             _raidHud?.SetHudVisible(false);
             AlphaBugReportController.Instance?.SetInRaidPlacement(false);
@@ -941,7 +941,7 @@ namespace ZSE.Game.Runtime
             if (!HasActiveCoopTeammatesForClient())
             {
                 ShowToast("Keine aktiven Mitspieler mehr im Raid.", 2.2f);
-                _hubOverlay?.SetCoopSpectateAvailability(false, "Alle Mitspieler fertig · Stash & Profil aktualisiert");
+                _hubOverlay?.SetCoopSpectateAvailability(false, "Alle Mitspieler fertig · Lager & Profil aktualisiert");
                 return;
             }
 
@@ -2220,7 +2220,7 @@ namespace ZSE.Game.Runtime
             // when a client leaves early after choosing "MITSPIELER ZUSCHAUEN" -> "VERLASSEN".
             _clientViewingSpectatorInsteadOfSummary = false;
             _hubOverlay?.SetSummaryTemporarilyHiddenForSpectator(false);
-            _hubOverlay?.SetCoopSpectateAvailability(false, "Raid verlassen · Stash & Profil aktualisiert");
+            _hubOverlay?.SetCoopSpectateAvailability(false, "Raid verlassen · Lager & Profil aktualisiert");
             UnityEngine.Cursor.lockState = CursorLockMode.None;
             UnityEngine.Cursor.visible = true;
 

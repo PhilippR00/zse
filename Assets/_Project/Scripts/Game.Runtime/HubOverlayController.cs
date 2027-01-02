@@ -332,11 +332,11 @@ namespace ZSE.Game.Runtime
             {
                 _summaryOutcomeSubtitle.text = summary.Outcome switch
                 {
-                    RaidOutcome.Extracted => "Loadout und Loot erfolgreich in den Stash gebracht.",
-                    RaidOutcome.ExtractedInfected => "Loot gesichert — aber du bist infiziert! Behandlung im Hub nötig.",
-                    RaidOutcome.DiedZombified => "Infektions-Timer abgelaufen. Ausrüstung verloren, Secure Container & XP gerettet.",
-                    RaidOutcome.DiedMia => "Raid-Timer abgelaufen. Ausrüstung verloren, Secure Container & XP gerettet.",
-                    _ => "Mitgeführte Ausrüstung & Loot verloren. Stash, Secure Container & XP bleiben erhalten."
+                    RaidOutcome.Extracted => "Ausrüstung und Beute erfolgreich ins Lager gebracht.",
+                    RaidOutcome.ExtractedInfected => "Beute gesichert — aber du bist infiziert! Behandlung im Hub nötig.",
+                    RaidOutcome.DiedZombified => "Infektions-Timer abgelaufen. Ausrüstung verloren, Schutzfach & XP gerettet.",
+                    RaidOutcome.DiedMia => "Raid-Timer abgelaufen. Ausrüstung verloren, Schutzfach & XP gerettet.",
+                    _ => "Mitgeführte Ausrüstung & Beute verloren. Lager, Schutzfach & XP bleiben erhalten."
                 };
             }
 
@@ -353,8 +353,8 @@ namespace ZSE.Game.Runtime
             if (_summaryLootedItemsValue != null)
             {
                 _summaryLootedItemsValue.text = summary.LootedItemCount == 1
-                    ? "1 Item"
-                    : string.Format(CultureInfo.InvariantCulture, "{0} Items", summary.LootedItemCount);
+                    ? "1 Gegenstand"
+                    : string.Format(CultureInfo.InvariantCulture, "{0} Gegenstände", summary.LootedItemCount);
             }
 
             if (_summaryLootedItemsSub != null)
@@ -451,7 +451,7 @@ namespace ZSE.Game.Runtime
                     ? _coopWaitStatusHint
                     : (_canSpectateTeammates
                         ? "EXTRAHIERT · Warte auf aktive Mitspieler … (Fortschritt gespeichert)"
-                        : "Stash & Profil aktualisiert");
+                        : "Lager & Profil aktualisiert");
             }
         }
 

@@ -811,7 +811,7 @@ namespace ZSE.Game.Runtime
             {
                 "Ruhige Rand-Extraktionen dauern etwas länger, lösen aber keinen Alarm in der Umgebung aus.",
                 "Schüsse und laute Ausgänge ziehen Infizierte und Plünderer über große Distanzen an.",
-                "Im Secure Container gesicherte Vorräte bleiben selbst bei einem Fehlschlag erhalten.",
+                "Im Schutzfach gesicherte Vorräte bleiben selbst bei einem Fehlschlag erhalten.",
                 "Ein Biss kann eine Infektion auslösen — halte immer ein Gegenmittel griffbereit ([H]).",
                 "Blutungen stoppst du sofort mit einem Verband ([B]). Medizinische Hilfe im Bunker spart Vorräte.",
                 "Schalte deine Taschenlampe ([F]) bei Tageslicht aus, um die Batterie für dunkle Innenräume zu schonen.",

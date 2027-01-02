@@ -334,7 +334,7 @@ namespace ZSE.Game.Runtime
             WorldLootSlotId = planned.SlotId;
             DynamicDropId = 0;
             VisualKind = planned.VisualKind;
-            _containerLabel = string.IsNullOrWhiteSpace(planned.DisplayLabel) ? "Container" : planned.DisplayLabel.Trim();
+            _containerLabel = string.IsNullOrWhiteSpace(planned.DisplayLabel) ? "Behälter" : planned.DisplayLabel.Trim();
             ContainerSubtitle = planned.SubtitleLabel ?? string.Empty;
             RuntimeState = new LootContainerRuntimeState(planned);
             _highlightRenderer = highlightRenderer;

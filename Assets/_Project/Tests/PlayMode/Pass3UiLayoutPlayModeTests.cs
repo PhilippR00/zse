@@ -319,7 +319,7 @@ namespace ZSE.Tests.PlayMode
             Assert.That(bpBadge.text, Does.Contain("POSTEN"));
             Assert.That(bpBadge.text, Does.Contain("kg"));
             Assert.That(bpBadge.text, Does.Not.Contain("ZELLEN"));
-            Assert.That(secCells.text, Does.Contain("/ 3 ITEMS"));
+            Assert.That(secCells.text, Does.Contain("/ 3 PLÄTZE"));
             Assert.That(secCells.text, Does.Not.Contain("ZELLEN"));
 
             Rect modalB = modal.worldBound;

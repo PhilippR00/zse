@@ -97,7 +97,7 @@ namespace ZSE.Tests.PlayMode
             simulate.FrameUpdate();
             Assert.That(session.CurrentRaid.SecureGrid.GetCount("loot_med_kit"), Is.EqualTo(1));
             Assert.That(session.CurrentRaid.BackpackGrid.GetCount("loot_med_kit"), Is.EqualTo(0));
-            Assert.That(rootVisualElement.Q<Label>("inv-secure-cells").text, Does.Contain("2 / 3 ITEMS"));
+            Assert.That(rootVisualElement.Q<Label>("inv-secure-cells").text, Does.Contain("2 / 3 PLÄTZE"));
 
             // 3. Use bandage from backpack -> stops bleeding!
             GridItemPlacement bandage = FindPlacement(session.CurrentRaid.BackpackGrid, "med_bandage");

@@ -812,7 +812,7 @@ namespace ZSE.Game.Runtime
                 }
                 else if (selected.Target.Kind == HubWeaponTargetKind.LoadoutSecure)
                 {
-                    _moddingSelectedLocationLabel.text = "Im Secure gepackt — zum Ausrüsten zuerst ins Lager legen";
+                    _moddingSelectedLocationLabel.text = "Im Schutzfach verstaut — zum Ausrüsten zuerst ins Lager legen";
                 }
                 else if (selected.EquippedSlotIndex == 0)
                 {
@@ -1348,7 +1348,7 @@ namespace ZSE.Game.Runtime
         private static string FormatModdingLocationBadge(ModdingWeaponEntry entry)
         {
             if (entry.Target.Kind == HubWeaponTargetKind.LoadoutBackpack) return "RUCKSACK";
-            if (entry.Target.Kind == HubWeaponTargetKind.LoadoutSecure) return "SECURE";
+            if (entry.Target.Kind == HubWeaponTargetKind.LoadoutSecure) return "SCHUTZFACH";
             if (entry.EquippedSlotIndex == 0) return "SLOT 1";
             if (entry.EquippedSlotIndex == 1) return "SLOT 2";
             return "LAGER";

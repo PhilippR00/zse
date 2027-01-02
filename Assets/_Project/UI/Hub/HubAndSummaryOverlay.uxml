@@ -23,8 +23,8 @@
                             <ui:Label name="summary-duration-sub" text="Einsatzzeit" class="stat-sub" />
                         </ui:VisualElement>
                         <ui:VisualElement class="stat-card stat-card-lg stat-card-accent-moss">
-                            <ui:Label text="GELOOTETE ITEMS" class="stat-label" />
-                            <ui:Label name="summary-looted-items-value" text="0 Items" class="stat-value stat-value-lg" />
+                            <ui:Label text="ERBEUTETE GEGENSTÄNDE" class="stat-label" />
+                            <ui:Label name="summary-looted-items-value" text="0 Gegenstände" class="stat-value stat-value-lg" />
                             <ui:Label name="summary-looted-items-sub" text="Im Run eingesammelt" class="stat-sub" />
                         </ui:VisualElement>
                         <ui:VisualElement class="stat-card stat-card-lg stat-card-accent-amber stat-card-last">
@@ -86,7 +86,7 @@
                 <ui:Label name="summary-crew-upkeep-label" text="" class="crew-upkeep-bar hidden" />
 
                 <ui:VisualElement class="modal-footer">
-                    <ui:Label name="summary-footer-hint" text="Stash &amp; Profil aktualisiert" class="footer-hint" />
+                    <ui:Label name="summary-footer-hint" text="Lager &amp; Profil aktualisiert" class="footer-hint" />
                     <ui:VisualElement class="footer-actions">
                         <ui:Button name="spectate-squad-button" text="MITSPIELER ZUSCHAUEN" class="secondary-button hidden" />
                         <ui:Button name="return-hub-button" text="ZURÜCK ZUM HUB" class="primary-button" />

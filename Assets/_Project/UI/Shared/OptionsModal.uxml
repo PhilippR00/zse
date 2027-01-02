@@ -122,7 +122,7 @@
 
                         <ui:VisualElement class="options-setting-row">
                             <ui:VisualElement class="options-setting-copy">
-                                <ui:Label text="GRAFIK-PRESET" class="options-setting-label" />
+                                <ui:Label text="GRAFIK-VORLAGE" class="options-setting-label" />
                                 <ui:Label text="Voreinstellung für alle Render-Parameter (abgestimmt auf URP Forward+ / 8 GB VRAM)." class="options-setting-desc" />
                             </ui:VisualElement>
                             <ui:DropdownField name="options-graphics-preset-dropdown" class="options-dropdown" />
@@ -199,7 +199,7 @@
                                 <ui:Label text="EFFEKTE (SFX)" class="options-setting-label" />
                                 <ui:Label name="options-audio-effects-value" text="100 %" class="options-value-badge" />
                             </ui:VisualElement>
-                            <ui:Label text="Schritte, Schüsse, Nahkampf, Treffer, Nachladen &amp; Loot." class="options-setting-desc options-slider-desc" />
+                            <ui:Label text="Schritte, Schüsse, Nahkampf, Treffer, Nachladen &amp; Beute." class="options-setting-desc options-slider-desc" />
                             <ui:Slider name="options-audio-effects-slider" low-value="0" high-value="100" value="100" class="options-slider" />
                         </ui:VisualElement>
 
@@ -356,7 +356,7 @@
                                 </ui:VisualElement>
                                 <ui:VisualElement class="options-keybind-item">
                                     <ui:Label text="E" class="options-key-badge" />
-                                    <ui:Label text="Looten / Wiederbeleben" class="options-key-action" />
+                                    <ui:Label text="Durchsuchen / Wiederbeleben" class="options-key-action" />
                                 </ui:VisualElement>
                                 <ui:VisualElement class="options-keybind-item">
                                     <ui:Label text="TAB / I" class="options-key-badge" />

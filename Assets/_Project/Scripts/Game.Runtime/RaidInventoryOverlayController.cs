@@ -774,7 +774,7 @@ namespace ZSE.Game.Runtime
                     int maxEntries = raid.SecureGrid.IsListMode ? raid.SecureGrid.MaxEntries : 3;
                     _secureCellsLabel.text = string.Format(
                         CultureInfo.InvariantCulture,
-                        "{0} / {1} ITEMS",
+                        "{0} / {1} PLÄTZE",
                         raid.SecureGrid.EntryCount,
                         maxEntries);
                 }
@@ -1450,7 +1450,7 @@ namespace ZSE.Game.Runtime
             {
                 if (_inspectIcon != null) _inspectIcon.style.backgroundImage = StyleKeyword.None;
                 if (_inspectName != null) _inspectName.text = "Kein Gegenstand gewählt";
-                if (_inspectCategory != null) _inspectCategory.text = "Wähle ein Item oder einen Waffen-Slot";
+                if (_inspectCategory != null) _inspectCategory.text = "Wähle einen Gegenstand oder einen Waffenplatz";
                 if (_inspectQtyCaption != null) _inspectQtyCaption.text = "MENGE";
                 if (_inspectQty != null) _inspectQty.text = "—";
                 if (_inspectWeight != null) _inspectWeight.text = "—";
@@ -1460,7 +1460,7 @@ namespace ZSE.Game.Runtime
                 SetVisible(_inspectEffect, false);
 
                 if (_btnUse != null) { _btnUse.SetEnabled(false); _btnUse.text = "BENUTZEN"; _btnUse.RemoveFromClassList("inv-action-equip"); }
-                if (_btnTransfer != null) { _btnTransfer.SetEnabled(false); _btnTransfer.text = "→ SECURE"; }
+                if (_btnTransfer != null) { _btnTransfer.SetEnabled(false); _btnTransfer.text = "→ SCHUTZFACH"; }
                 if (_btnSplit != null) { _btnSplit.SetEnabled(false); _btnSplit.text = "HALBIEREN"; }
                 if (_btnDrop != null) _btnDrop.SetEnabled(false);
                 return;
@@ -1482,7 +1482,7 @@ namespace ZSE.Game.Runtime
 
             if (_inspectCategory != null)
             {
-                string where = SelectedInSecureContainer ? "SECURE CONTAINER" : "RUCKSACK";
+                string where = SelectedInSecureContainer ? "SCHUTZFACH" : "RUCKSACK";
                 _inspectCategory.text = string.Format(CultureInfo.InvariantCulture, "{0} · {1}", GetCategoryLabelDe(selectedDef.Category), where);
             }
 
@@ -1527,7 +1527,7 @@ namespace ZSE.Game.Runtime
 
             if (selectedDef.IsRaidOnlyItem)
             {
-                const string raidOnlyNotice = "NUR IN-RAID · Verfällt bei Raid-Ende (kein Secure Container)";
+                const string raidOnlyNotice = "NUR IM EINSATZ · Verfällt bei Einsatz-Ende (kein Schutzfach)";
                 effectSummary = string.IsNullOrEmpty(effectSummary)
                     ? raidOnlyNotice
                     : effectSummary + " · " + raidOnlyNotice;
@@ -1608,11 +1608,11 @@ namespace ZSE.Game.Runtime
                 }
                 else if (secureFull)
                 {
-                    _btnTransfer.text = "SECURE VOLL (3/3)";
+                    _btnTransfer.text = "SCHUTZFACH VOLL (3/3)";
                 }
                 else
                 {
-                    _btnTransfer.text = "→ SECURE";
+                    _btnTransfer.text = "→ SCHUTZFACH";
                 }
             }
 
@@ -1703,7 +1703,7 @@ namespace ZSE.Game.Runtime
             if (_btnUse != null) { _btnUse.SetEnabled(false); _btnUse.text = "AKTIV AUSGERÜSTET"; _btnUse.RemoveFromClassList("inv-action-equip"); }
             if (_btnTransfer != null) { _btnTransfer.SetEnabled(!gunLocked); _btnTransfer.text = "IN RUCKSACK LEGEN"; }
             if (_btnSplit != null) { _btnSplit.SetEnabled(false); _btnSplit.text = "HALBIEREN"; }
-            if (_btnDrop != null) { _btnDrop.SetEnabled(!gunLocked); _btnDrop.text = "ABLEGEN / DROPPEN"; }
+            if (_btnDrop != null) { _btnDrop.SetEnabled(!gunLocked); _btnDrop.text = "ABLEGEN"; }
         }
 
         private void RenderEquippedMeleeInspector(ActiveRaidLoadout raid, ItemsAndLoadoutsConfig cfg, WeaponCatalogConfig wCat, int slotIndex = 0)
@@ -1764,7 +1764,7 @@ namespace ZSE.Game.Runtime
             if (_btnUse != null) { _btnUse.SetEnabled(false); _btnUse.text = "AKTIV AUSGERÜSTET"; _btnUse.RemoveFromClassList("inv-action-equip"); }
             if (_btnTransfer != null) { _btnTransfer.SetEnabled(!meleeLocked); _btnTransfer.text = "IN RUCKSACK LEGEN"; }
             if (_btnSplit != null) { _btnSplit.SetEnabled(false); _btnSplit.text = "HALBIEREN"; }
-            if (_btnDrop != null) { _btnDrop.SetEnabled(!meleeLocked); _btnDrop.text = "ABLEGEN / DROPPEN"; }
+            if (_btnDrop != null) { _btnDrop.SetEnabled(!meleeLocked); _btnDrop.text = "ABLEGEN"; }
         }
 
         private void HideModdingSection()
@@ -1997,7 +1997,7 @@ namespace ZSE.Game.Runtime
                     var optRow = new VisualElement();
                     optRow.AddToClassList("inv-mod-slot-option-row");
 
-                    string srcLabel = bpCount > 0 ? "RUCKSACK" : "SECURE";
+                    string srcLabel = bpCount > 0 ? "RUCKSACK" : "SCHUTZFACH";
                     var optLbl = new Label(string.Format(
                         CultureInfo.InvariantCulture,
                         "{0} (x{1} · {2})",
@@ -2204,7 +2204,7 @@ namespace ZSE.Game.Runtime
             }
 
             RaidModWeaponTarget target = inSecure ? RaidModWeaponTarget.SecureItem : RaidModWeaponTarget.BackpackItem;
-            string where = inSecure ? "SECURE" : "RUCKSACK";
+            string where = inSecure ? "SCHUTZFACH" : "RUCKSACK";
 
             for (int i = 0; i < grid.Placements.Count; i++)
             {
@@ -2694,11 +2694,11 @@ namespace ZSE.Game.Runtime
                     ItemsAndLoadoutsConfig cfg = _session != null ? _session.Config : ItemsAndLoadoutsConfig.Default();
                     if (cfg.TryGetItem(draggedItemId, out ItemDefinition draggedDef) && draggedDef.IsRaidOnlyItem)
                     {
-                        SetFeedback("Nur In-Raid — kann nicht im Secure Container verstaut werden!");
+                        SetFeedback("Nur im Einsatz — kann nicht im Schutzfach verstaut werden!");
                     }
                     else
                     {
-                        SetFeedback("Secure Container voll (max. 3 Items)!");
+                        SetFeedback("Schutzfach voll (max. 3 Plätze)!");
                     }
                 }
                 else if (!valid && target != DragTargetKind.None)

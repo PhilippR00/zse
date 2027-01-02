@@ -2269,7 +2269,7 @@ namespace ZSE.Core.Simulation
             if (profile.Stash.GetCount(weapon.WeaponId) <= 0)
             {
                 return Fail(WeaponModFailureReason.WeaponNotOwnedInStash,
-                    string.Format(CultureInfo.InvariantCulture, "Ausgewählte Waffe '{0}' befindet sich nicht im Stash.", weapon.DisplayName),
+                    string.Format(CultureInfo.InvariantCulture, "Ausgewählte Waffe '{0}' befindet sich nicht im Lager.", weapon.DisplayName),
                     weapon.WeaponId,
                     currentAtt);
             }
@@ -2302,7 +2302,7 @@ namespace ZSE.Core.Simulation
             if (profile.Stash.GetCount(att.ItemId) <= 0 || !profile.TryRemoveFromStash(att.ItemId, 1))
             {
                 return Fail(WeaponModFailureReason.ModNotOwnedInStash,
-                    string.Format(CultureInfo.InvariantCulture, "{0} nicht im Stash vorhanden.", att.DisplayName),
+                    string.Format(CultureInfo.InvariantCulture, "{0} nicht im Lager vorhanden.", att.DisplayName),
                     weapon.WeaponId,
                     currentAtt);
             }
@@ -2317,7 +2317,7 @@ namespace ZSE.Core.Simulation
                     }
 
                     return Fail(WeaponModFailureReason.StashGridFull,
-                        string.Format(CultureInfo.InvariantCulture, "Kein Platz im Stash-Grid für {0} (1×1) beim Tausch.", existingAtt.DisplayName),
+                        string.Format(CultureInfo.InvariantCulture, "Kein Platz im Lager-Raster für {0} (1×1) beim Tausch.", existingAtt.DisplayName),
                         weapon.WeaponId,
                         currentAtt);
                 }
@@ -2402,7 +2402,7 @@ namespace ZSE.Core.Simulation
             if (!profile.TryAddToStashAtomic(att.ItemId, 1))
             {
                 return Fail(WeaponModFailureReason.StashGridFull,
-                    string.Format(CultureInfo.InvariantCulture, "Kein Platz im Stash-Grid für {0} (1×1).", att.DisplayName),
+                    string.Format(CultureInfo.InvariantCulture, "Kein Platz im Lager-Raster für {0} (1×1).", att.DisplayName),
                     weaponId,
                     currentAtt);
             }
@@ -2413,7 +2413,7 @@ namespace ZSE.Core.Simulation
             return new WeaponModdingActionResult(
                 succeeded: true,
                 WeaponModFailureReason.None,
-                string.Format(CultureInfo.InvariantCulture, "{0} abmontiert und ins Stash gelegt.", att.DisplayName),
+                string.Format(CultureInfo.InvariantCulture, "{0} abmontiert und ins Lager gelegt.", att.DisplayName),
                 weaponId,
                 updated,
                 new[] { att.ItemId });
@@ -2484,7 +2484,7 @@ namespace ZSE.Core.Simulation
             {
                 return Fail(
                     WeaponModFailureReason.ModNotOwnedInStash,
-                    string.Format(CultureInfo.InvariantCulture, "{0} nicht im Stash vorhanden.", att.DisplayName),
+                    string.Format(CultureInfo.InvariantCulture, "{0} nicht im Lager vorhanden.", att.DisplayName),
                     weapon.WeaponId,
                     currentAtt);
             }
@@ -2500,7 +2500,7 @@ namespace ZSE.Core.Simulation
 
                     return Fail(
                         WeaponModFailureReason.StashGridFull,
-                        string.Format(CultureInfo.InvariantCulture, "Kein Platz im Stash-Grid für {0} (1×1) beim Tausch.", existingAtt.DisplayName),
+                        string.Format(CultureInfo.InvariantCulture, "Kein Platz im Lager-Raster für {0} (1×1) beim Tausch.", existingAtt.DisplayName),
                         weapon.WeaponId,
                         currentAtt);
                 }
@@ -2583,7 +2583,7 @@ namespace ZSE.Core.Simulation
             {
                 return Fail(
                     WeaponModFailureReason.StashGridFull,
-                    string.Format(CultureInfo.InvariantCulture, "Kein Platz im Stash-Grid für {0} (1×1).", att.DisplayName),
+                    string.Format(CultureInfo.InvariantCulture, "Kein Platz im Lager-Raster für {0} (1×1).", att.DisplayName),
                     weapon.WeaponId,
                     currentAtt);
             }
@@ -2598,7 +2598,7 @@ namespace ZSE.Core.Simulation
             return new WeaponModdingActionResult(
                 succeeded: true,
                 WeaponModFailureReason.None,
-                string.Format(CultureInfo.InvariantCulture, "{0} abmontiert und ins Stash gelegt.", att.DisplayName),
+                string.Format(CultureInfo.InvariantCulture, "{0} abmontiert und ins Lager gelegt.", att.DisplayName),
                 weapon.WeaponId,
                 updated,
                 new[] { att.ItemId });
@@ -2660,7 +2660,7 @@ namespace ZSE.Core.Simulation
             {
                 return Fail(
                     WeaponModFailureReason.StashGridFull,
-                    string.Format(CultureInfo.InvariantCulture, "Kein Platz im Stash-Grid für alle {0} montierten Mods.", modItemIds.Count),
+                    string.Format(CultureInfo.InvariantCulture, "Kein Platz im Lager-Raster für alle {0} montierten Mods.", modItemIds.Count),
                     weapon.WeaponId,
                     currentAtt);
             }
@@ -2677,7 +2677,7 @@ namespace ZSE.Core.Simulation
 
                     return Fail(
                         WeaponModFailureReason.StashGridFull,
-                        string.Format(CultureInfo.InvariantCulture, "Kein Platz im Stash-Grid für alle {0} montierten Mods.", modItemIds.Count),
+                        string.Format(CultureInfo.InvariantCulture, "Kein Platz im Lager-Raster für alle {0} montierten Mods.", modItemIds.Count),
                         weapon.WeaponId,
                         currentAtt);
                 }
@@ -2694,7 +2694,7 @@ namespace ZSE.Core.Simulation
             return new WeaponModdingActionResult(
                 succeeded: true,
                 WeaponModFailureReason.None,
-                string.Format(CultureInfo.InvariantCulture, "{0} Mod(s) von {1} abmontiert und ins Stash gelegt.", modItemIds.Count, weapon.DisplayName),
+                string.Format(CultureInfo.InvariantCulture, "{0} Mod(s) von {1} abmontiert und ins Lager gelegt.", modItemIds.Count, weapon.DisplayName),
                 weapon.WeaponId,
                 WeaponAttachmentFlags.None,
                 modItemIds);
@@ -2787,7 +2787,7 @@ namespace ZSE.Core.Simulation
                     break;
                 default:
                     failureReason = WeaponModFailureReason.InvalidWeaponSlot;
-                    failureMessageDe = "Ungültiger Ziel-Container.";
+                    failureMessageDe = "Ungültiger Ziel-Behälter.";
                     return false;
             }
 
@@ -2846,7 +2846,7 @@ namespace ZSE.Core.Simulation
             if (profile.Stash.GetCount(targetWeapon.WeaponId) < minRequired)
             {
                 return Fail(WeaponModFailureReason.WeaponNotOwnedInStash,
-                    string.Format(CultureInfo.InvariantCulture, "{0} ist nicht ausreichend im Stash vorhanden.", targetWeapon.DisplayName),
+                    string.Format(CultureInfo.InvariantCulture, "{0} ist nicht ausreichend im Lager vorhanden.", targetWeapon.DisplayName),
                     targetWeapon.WeaponId,
                     profile.GetEquippedAttachmentsInSlot(slotIndex));
             }
@@ -2904,7 +2904,7 @@ namespace ZSE.Core.Simulation
             if (profile.Stash.GetCount(targetWeapon.WeaponId) <= 0)
             {
                 return Fail(WeaponModFailureReason.WeaponNotOwnedInStash,
-                    string.Format(CultureInfo.InvariantCulture, "{0} ist nicht im Stash vorhanden.", targetWeapon.DisplayName),
+                    string.Format(CultureInfo.InvariantCulture, "{0} ist nicht im Lager vorhanden.", targetWeapon.DisplayName),
                     targetWeapon.WeaponId,
                     profile.EquippedFirearmAttachments);
             }

@@ -213,7 +213,7 @@
                         </ui:VisualElement>
 
                         <ui:VisualElement class="intel-wide-cell">
-                            <ui:Label text="LOOT-FOKUS" class="micro-label" />
+                            <ui:Label text="BEUTE-FOKUS" class="micro-label" />
                             <ui:Label name="deploy-loot-value" text="Vorräte, Basis-Medizin, Kleinteile" class="intel-value-wrap" />
                         </ui:VisualElement>
 
@@ -269,7 +269,7 @@
                     <ui:VisualElement name="stash-panel" class="loadout-col-left glass-panel">
                         <ui:VisualElement class="panel-header-row compact-header">
                             <ui:VisualElement class="panel-title-stack">
-                                <ui:Label text="LAGER / STASH" class="panel-heading" />
+                                <ui:Label text="LAGER" class="panel-heading" />
                             </ui:VisualElement>
                         </ui:VisualElement>
 
@@ -279,7 +279,7 @@
                             <ui:Button name="stash-filter-weapons" text="WAFFEN" class="filter-pill" />
                             <ui:Button name="stash-filter-ammo" text="MUNITION" class="filter-pill" />
                             <ui:Button name="stash-filter-meds" text="MEDIZIN" class="filter-pill" />
-                            <ui:Button name="stash-filter-loot" text="LOOT" class="filter-pill filter-pill-last" />
+                            <ui:Button name="stash-filter-loot" text="BEUTE" class="filter-pill filter-pill-last" />
                         </ui:VisualElement>
 
                         <!-- Scrollable Item Cards -->
@@ -320,7 +320,7 @@
                     <ui:VisualElement name="loadout-panel" class="loadout-col-right glass-panel">
                         <ui:VisualElement class="panel-header-row compact-header">
                             <ui:VisualElement class="panel-title-stack">
-                                <ui:Label text="EINSATZ-LOADOUT" class="panel-heading" />
+                                <ui:Label text="EINSATZ-AUSRÜSTUNG" class="panel-heading" />
                             </ui:VisualElement>
                             <ui:Label name="loadout-sector-pill" text="SEKTOR 01" class="micro-pill micro-pill-amber micro-pill-last" />
                         </ui:VisualElement>
@@ -378,7 +378,7 @@
 
                                 <!-- Interactive Weight-Based Backpack List & 3-Slot Secure Container (vertical stack) -->
                                 <ui:VisualElement name="hub-loadout-pack-header" class="hub-loadout-pack-header">
-                                    <ui:Label text="RAID-INVENTAR · GEWICHTSLISTE &amp; SECURE" class="section-eyebrow" />
+                                    <ui:Label text="EINSATZ-INVENTAR · GEWICHTSLISTE &amp; SCHUTZFACH" class="section-eyebrow" />
                                     <ui:Label name="hub-loadout-weight-pill" text="8.4 / 28.0 kg · LEICHT" class="micro-pill micro-pill-moss" />
                                 </ui:VisualElement>
 
@@ -419,8 +419,8 @@
                                     <!-- 3. Secure Container (Fixed 3-Entry Limit) -->
                                     <ui:VisualElement name="hub-secure-section" class="hub-loadout-list-card hub-loadout-list-card-secure">
                                         <ui:VisualElement class="capacity-header-row">
-                                            <ui:Label text="SECURE CONTAINER" class="micro-label secure-title" />
-                                            <ui:Label name="hub-secure-cells-value" text="0 / 3 ITEMS" class="capacity-value" />
+                                            <ui:Label text="SCHUTZFACH" class="micro-label secure-title" />
+                                            <ui:Label name="hub-secure-cells-value" text="0 / 3 PLÄTZE" class="capacity-value" />
                                         </ui:VisualElement>
                                         <ui:VisualElement name="hub-secure-list" class="hub-loadout-list hub-secure-list hub-drop-list" />
                                     </ui:VisualElement>
@@ -434,7 +434,7 @@
                                         <ui:Button name="hub-tile-unpack-one-btn" text="← 1" class="ghost-button hub-tile-action-btn hub-tile-action-btn-narrow" />
                                         <ui:Button name="hub-tile-unpack-half-btn" text="← ½" class="ghost-button hub-tile-action-btn hub-tile-action-btn-narrow" />
                                         <ui:Button name="hub-tile-split-btn" text="HALBIEREN" class="ghost-button hub-tile-action-btn" />
-                                        <ui:Button name="hub-tile-transfer-btn" text="↔ SECURE" class="ghost-button hub-tile-action-btn hub-tile-action-btn-last" />
+                                        <ui:Button name="hub-tile-transfer-btn" text="↔ SCHUTZFACH" class="ghost-button hub-tile-action-btn hub-tile-action-btn-last" />
                                     </ui:VisualElement>
                                 </ui:VisualElement>
 
@@ -729,7 +729,7 @@
                         <!-- Live Stash Rations Strip + Resupply Action -->
                         <ui:VisualElement name="crew-supply-strip" class="crew-supply-strip crew-supply-strip-compact">
                             <ui:VisualElement class="crew-stock-group">
-                                <ui:Label text="STASH-VORRÄTE:" class="micro-label crew-stock-heading" />
+                                <ui:Label text="LAGER-VORRÄTE:" class="micro-label crew-stock-heading" />
                                 <ui:VisualElement class="crew-stock-chip">
                                     <ui:VisualElement name="crew-stock-food-icon" class="crew-stock-icon" />
                                     <ui:Label name="crew-stock-food-value" text="Konserven: 2" class="crew-stock-val" />
@@ -872,7 +872,7 @@
                             <!-- Right: Player Stash Sell List -->
                             <ui:VisualElement class="trade-col-sell">
                                 <ui:VisualElement class="trade-col-header">
-                                    <ui:Label text="AUS STASH VERKAUFEN" class="section-eyebrow" />
+                                    <ui:Label text="AUS LAGER VERKAUFEN" class="section-eyebrow" />
                                     <ui:Label name="trader-sell-bonus-hint" text="BEVORZUGT: MEDIZIN &amp; PROVIANT" class="micro-label" />
                                 </ui:VisualElement>
                                 <ui:VisualElement name="trader-sell-filter-bar" class="filter-chip-row" />

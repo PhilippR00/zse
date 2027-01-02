@@ -316,7 +316,7 @@ namespace ZSE.Game.Runtime
             string modSuffix = nearest.Attachments != WeaponAttachmentFlags.None
                 ? " " + WeaponUiFormatter.FormatAttachmentBadgesSummary(nearest.Attachments)
                 : string.Empty;
-            string dest = nearest.PreferSecureContainer ? " (Secure)" : string.Empty;
+            string dest = nearest.PreferSecureContainer ? " (Schutzfach)" : string.Empty;
             _proceduralAudio?.PlayLootPickup();
             ShowToast(string.Format(CultureInfo.InvariantCulture, "Gefunden: {0}{1} x{2}{3}", itemName, modSuffix, nearest.Quantity, dest), 2.5f);
             return true;
@@ -453,7 +453,7 @@ namespace ZSE.Game.Runtime
                 string modSuffix = effectiveAttachments != WeaponAttachmentFlags.None
                     ? " " + WeaponUiFormatter.FormatAttachmentBadgesSummary(effectiveAttachments)
                     : string.Empty;
-                string dest = (preferSecure || storedInAlt) ? " (Secure)" : string.Empty;
+                string dest = (preferSecure || storedInAlt) ? " (Schutzfach)" : string.Empty;
                 _proceduralAudio?.PlayLootPickup();
                 ShowToast(string.Format(CultureInfo.InvariantCulture, "Aufgehoben: {0}{1} x{2}{3}", itemName, modSuffix, quantity, dest), 2.5f);
                 RefreshInventoryOverlay();
@@ -462,7 +462,7 @@ namespace ZSE.Game.Runtime
             {
                 // BUG-4.3: Never silently delete loot if client grid drifted out of space — overflow-drop it!
                 DispatchWorldDropForPlayer(itemId, quantity, effectiveAttachments);
-                ShowToast("Inventar voll — Item als Drop abgelegt!", 2.8f);
+                ShowToast("Inventar voll — Gegenstand abgelegt!", 2.8f);
             }
         }
 
@@ -1369,7 +1369,7 @@ namespace ZSE.Game.Runtime
                     ? (_session?.LastSummary?.Survived == true
                         ? "EXTRAHIERT · Warte auf aktive Mitspieler … (Fortschritt gespeichert)"
                         : "GEFALLEN · Warte auf aktive Mitspieler … (Fortschritt gespeichert)")
-                    : "Alle Mitspieler fertig · Stash & Profil aktualisiert";
+                    : "Alle Mitspieler fertig · Lager & Profil aktualisiert";
                 _hubOverlay?.SetCoopSpectateAvailability(hasActiveTeammates, waitHint);
 
                 if (_clientViewingSpectatorInsteadOfSummary && !hasActiveTeammates)
@@ -2307,7 +2307,7 @@ namespace ZSE.Game.Runtime
                 _session.Config.TryGetItem(movingItem.ItemId, out ItemDefinition moveDef) &&
                 moveDef.IsRaidOnlyItem)
             {
-                _inventoryOverlay?.SetFeedback("Nur In-Raid — kann nicht im Secure Container verstaut werden!");
+                _inventoryOverlay?.SetFeedback("Nur im Einsatz — kann nicht im Schutzfach verstaut werden!");
                 RefreshInventoryOverlay();
                 return false;
             }
@@ -2330,7 +2330,7 @@ namespace ZSE.Game.Runtime
                 _combatBridge.ReconcileAllSlotsAmmoWithBackpack(_session.CurrentRaid, movingItem.ItemId);
             }
 
-            string destName = fromSecureContainer ? "Rucksack" : "Secure Container";
+            string destName = fromSecureContainer ? "Rucksack" : "Schutzfach";
             _inventoryOverlay?.SetFeedback(moved
                 ? $"In {destName} verschoben."
                 : $"Kein freier Platz im {destName}.");
@@ -3960,7 +3960,7 @@ namespace ZSE.Game.Runtime
 
             if (!container.RuntimeState.TryTakeSlot(itemSlotIndex, out LootContainerSlotItem item))
             {
-                RefreshActiveLootContainerPopup("Item nicht mehr verfügbar.");
+                RefreshActiveLootContainerPopup("Gegenstand nicht mehr verfügbar.");
                 return false;
             }
 
@@ -3971,7 +3971,7 @@ namespace ZSE.Game.Runtime
                 if (isRaidOnly)
                 {
                     container.RuntimeState.TryRollbackSlot(itemSlotIndex);
-                    RefreshActiveLootContainerPopup("Nur In-Raid — kann nicht im Secure-Container verstaut werden!");
+                    RefreshActiveLootContainerPopup("Nur im Einsatz — kann nicht im Schutzfach verstaut werden!");
                     return false;
                 }
 
@@ -3981,7 +3981,7 @@ namespace ZSE.Game.Runtime
                     container.RuntimeState.TryRollbackSlot(itemSlotIndex);
                     RefreshActiveLootContainerPopup(string.Format(
                         CultureInfo.InvariantCulture,
-                        "Secure-Container voll ({0}/{1})!",
+                        "Schutzfach voll ({0}/{1})!",
                         secGrid.EntryCount,
                         secGrid.MaxEntries));
                     return false;
@@ -3994,7 +3994,7 @@ namespace ZSE.Game.Runtime
                 container.RuntimeState.TryRollbackSlot(itemSlotIndex);
                 InventoryGrid secGrid = _session.CurrentRaid.SecureGrid;
                 string err = toSecure
-                    ? string.Format(CultureInfo.InvariantCulture, "Secure-Container voll ({0}/{1})!", secGrid.EntryCount, secGrid.MaxEntries)
+                    ? string.Format(CultureInfo.InvariantCulture, "Schutzfach voll ({0}/{1})!", secGrid.EntryCount, secGrid.MaxEntries)
                     : "Rucksack voll!";
                 RefreshActiveLootContainerPopup(err);
                 return false;
@@ -4095,7 +4095,7 @@ namespace ZSE.Game.Runtime
             }
             else if (anyFailed)
             {
-                RefreshActiveLootContainerPopup("Rucksack voll — restliche Items bleiben im Container.");
+                RefreshActiveLootContainerPopup("Rucksack voll — restliche Gegenstände bleiben im Behälter.");
             }
             else
             {
@@ -4252,7 +4252,7 @@ namespace ZSE.Game.Runtime
 
             if (!container.RuntimeState.TryTakeSlot(itemSlotIndex, out LootContainerSlotItem item))
             {
-                feedbackMessage = "Item wurde bereits genommen.";
+                feedbackMessage = "Gegenstand wurde bereits entnommen.";
                 return false;
             }
 
@@ -4267,7 +4267,7 @@ namespace ZSE.Game.Runtime
                     {
                         container.RuntimeState.TryRollbackSlot(itemSlotIndex);
                         takenMask = container.RuntimeState.TakenMask;
-                        feedbackMessage = "Nur In-Raid — kann nicht im Secure-Container verstaut werden!";
+                        feedbackMessage = "Nur im Einsatz — kann nicht im Schutzfach verstaut werden!";
                         return false;
                     }
 
@@ -4278,7 +4278,7 @@ namespace ZSE.Game.Runtime
                         takenMask = container.RuntimeState.TakenMask;
                         feedbackMessage = string.Format(
                             CultureInfo.InvariantCulture,
-                            "Secure-Container voll ({0}/{1})!",
+                            "Schutzfach voll ({0}/{1})!",
                             secGrid.EntryCount,
                             secGrid.MaxEntries);
                         return false;
@@ -4293,7 +4293,7 @@ namespace ZSE.Game.Runtime
                     feedbackMessage = toSecure
                         ? string.Format(
                             CultureInfo.InvariantCulture,
-                            "Secure-Container voll ({0}/{1})!",
+                            "Schutzfach voll ({0}/{1})!",
                             p.Loadout.SecureGrid.EntryCount,
                             p.Loadout.SecureGrid.MaxEntries)
                         : "Rucksack voll!";
@@ -4402,7 +4402,7 @@ namespace ZSE.Game.Runtime
             takenMask = container.RuntimeState.TakenMask;
             if (anyFailed)
             {
-                feedbackMessage = "Rucksack voll — restliche Items bleiben im Container.";
+                feedbackMessage = "Rucksack voll — restliche Gegenstände bleiben im Behälter.";
             }
 
             return grantedItems.Count > 0;
