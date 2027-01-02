@@ -153,14 +153,46 @@ namespace ZSE.Tests.PlayMode
             Assert.That(walker.IsAlive, Is.False, "Walker should be dead after lethal combat damage.");
             Assert.That(coordinator.CurrentRaidKills, Is.GreaterThanOrEqualTo(1));
 
-            // Test looting a real Map01 interior loot crate (sync spent shots first so random active-caliber crates stay deterministic)
+            // Test looting real Map01 loot (loose drop uses TryLoot; searchable container uses MarkSearched + TryTakeContainerItemSlotLocal)
             combat.SyncRemainingAmmoToLoadout(coordinator.Session.CurrentRaid, combat.CombatState.ActiveAmmoItemId);
-            LootContainerInteractable crate = Object.FindAnyObjectByType<LootContainerInteractable>();
-            Assert.That(crate, Is.Not.Null);
-            int beforeLoot = coordinator.Session.CurrentRaid.GetTotalCount(crate.ItemId);
-            Assert.That(crate.TryLoot(coordinator), Is.True);
-            Assert.That(crate.IsLooted, Is.True);
-            Assert.That(coordinator.Session.CurrentRaid.GetTotalCount(crate.ItemId), Is.EqualTo(beforeLoot + crate.Quantity));
+            LootContainerInteractable[] allLoot = Object.FindObjectsByType<LootContainerInteractable>(FindObjectsInactive.Exclude);
+            LootContainerInteractable directDrop = null;
+            LootContainerInteractable searchableWithItem = null;
+            for (int i = 0; i < allLoot.Length; i++)
+            {
+                LootContainerInteractable c = allLoot[i];
+                if (c == null || c.IsFullyLooted) continue;
+                if (!c.IsSearchableContainer && !c.IsLooted && directDrop == null)
+                {
+                    directDrop = c;
+                }
+                else if (c.IsSearchableContainer && c.RuntimeState != null && c.RuntimeState.RemainingItemCount > 0 && searchableWithItem == null)
+                {
+                    searchableWithItem = c;
+                }
+            }
+
+            Assert.That(directDrop != null || searchableWithItem != null, Is.True, "Map01 must expose at least one lootable drop or non-empty searchable container.");
+            if (directDrop != null)
+            {
+                int beforeLoot = coordinator.Session.CurrentRaid.GetTotalCount(directDrop.ItemId);
+                Assert.That(directDrop.TryLoot(coordinator), Is.True);
+                Assert.That(directDrop.IsLooted, Is.True);
+                Assert.That(coordinator.Session.CurrentRaid.GetTotalCount(directDrop.ItemId), Is.EqualTo(beforeLoot + directDrop.Quantity));
+            }
+            else
+            {
+                var firstItem = searchableWithItem.RuntimeState.Slots[0];
+                int beforeLoot = coordinator.Session.CurrentRaid.GetTotalCount(firstItem.ItemId);
+                if (coordinator.PlayerController != null)
+                {
+                    coordinator.PlayerController.TeleportTo(searchableWithItem.transform.position + Vector3.forward * 1.1f, Quaternion.identity);
+                    Physics.SyncTransforms();
+                }
+                searchableWithItem.RuntimeState.MarkSearched();
+                Assert.That(coordinator.TryTakeContainerItemSlotLocal(searchableWithItem.ContainerSlotId, 0, toSecure: false), Is.True);
+                Assert.That(coordinator.Session.CurrentRaid.GetTotalCount(firstItem.ItemId), Is.EqualTo(beforeLoot + firstItem.Quantity));
+            }
         }
     }
 }

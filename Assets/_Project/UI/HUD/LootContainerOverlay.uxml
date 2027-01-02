@@ -1,0 +1,63 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:Style src="LootContainerOverlay.uss" />
+    <ui:VisualElement name="loot-overlay-root" class="loot-overlay-root" picking-mode="Ignore">
+
+        <!-- NON-BLOCKING CONTAINER SEARCH PROGRESS BAR (bottom-centered, clear of crosshair) -->
+        <ui:VisualElement name="loot-search-bar-anchor" class="loot-search-bar-anchor" picking-mode="Ignore">
+            <ui:VisualElement name="loot-search-bar-card" class="loot-search-bar-card hidden" picking-mode="Ignore">
+                <ui:VisualElement class="loot-search-header" picking-mode="Ignore">
+                    <ui:Label name="loot-search-title" text="Durchsuche Container..." class="loot-search-title" picking-mode="Ignore" />
+                    <ui:Label name="loot-search-progress-value" text="0 % · 0.0s" class="loot-search-progress-value" picking-mode="Ignore" />
+                </ui:VisualElement>
+                <ui:VisualElement name="loot-search-bar-track" class="loot-search-bar-track" picking-mode="Ignore">
+                    <ui:VisualElement name="loot-search-bar-fill" class="loot-search-bar-fill" picking-mode="Ignore" />
+                </ui:VisualElement>
+                <ui:Label name="loot-search-cancel-hint" text="Bewegen oder [Esc] zum Abbrechen" class="loot-search-cancel-hint" picking-mode="Ignore" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- SLIM RIGHT-DOCKED CONTAINER POPUP (transparent click-catcher backdrop) -->
+        <ui:VisualElement name="loot-popup-backdrop" class="loot-popup-backdrop hidden">
+            <ui:VisualElement name="loot-popup-panel" class="loot-popup-panel">
+
+                <!-- HEADER -->
+                <ui:VisualElement class="loot-popup-header">
+                    <ui:VisualElement class="loot-popup-header-text" picking-mode="Ignore">
+                        <ui:Label name="loot-popup-title" text="Container" class="loot-popup-title" picking-mode="Ignore" />
+                        <ui:Label name="loot-popup-subtitle" text="" class="loot-popup-subtitle" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                    <ui:Button name="loot-popup-close-btn" text="×" class="loot-popup-close-btn" />
+                </ui:VisualElement>
+
+                <!-- FEEDBACK LINE (hidden when empty) -->
+                <ui:Label name="loot-popup-feedback" text="" class="loot-popup-feedback hidden" picking-mode="Ignore" />
+
+                <!-- CONTENTS LIST (0-3 dynamic item cards) -->
+                <ui:VisualElement name="loot-popup-items-list" class="loot-popup-items-list" />
+
+                <!-- EMPTY STATE -->
+                <ui:Label name="loot-popup-empty-state" text="Container ist leer — nichts Brauchbares mehr drin." class="loot-popup-empty-state hidden" picking-mode="Ignore" />
+
+                <!-- FOOTER: WEIGHT BAR + SECURE COUNTER + TAKE ALL -->
+                <ui:VisualElement class="loot-popup-footer">
+                    <ui:VisualElement class="loot-footer-status-row" picking-mode="Ignore">
+                        <ui:VisualElement class="loot-weight-col" picking-mode="Ignore">
+                            <ui:VisualElement class="loot-weight-header" picking-mode="Ignore">
+                                <ui:Label text="RUCKSACK" class="loot-weight-caption" picking-mode="Ignore" />
+                                <ui:Label name="loot-weight-label" text="0.0 / 24.0 kg" class="loot-weight-label" picking-mode="Ignore" />
+                            </ui:VisualElement>
+                            <ui:VisualElement name="loot-weight-bar-track" class="loot-weight-bar-track" picking-mode="Ignore">
+                                <ui:VisualElement name="loot-weight-bar-fill" class="loot-weight-bar-fill loot-weight-normal" picking-mode="Ignore" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+                        <ui:Label name="loot-secure-pill" text="SECURE 0/3" class="loot-secure-pill" picking-mode="Ignore" />
+                    </ui:VisualElement>
+
+                    <ui:Button name="loot-popup-take-all-btn" text="ALLES NEHMEN [E]" class="loot-take-all-btn" />
+                </ui:VisualElement>
+
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+    </ui:VisualElement>
+</ui:UXML>

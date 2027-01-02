@@ -1,0 +1,796 @@
+{
+  "schemaVersion": 1,
+  "activeSlotBaseRateDay": 0.58,
+  "activeSlotNightBonus": 0.06,
+  "buildingDensityMinFactor": 0.52,
+  "buildingDensityMaxFactor": 1.48,
+  "buildingDensityMinRate": 0.25,
+  "buildingDensityMaxRate": 0.85,
+  "emptyContainerRateResidential": 0.20,
+  "emptyContainerRatePoi": 0.125,
+  "nightRareWeightMultiplier": 1.30,
+  "privateSafeChanceInHomeOffice": 0.04,
+  "privateSafePistolChance": 0.10,
+  "searchDurationSmallSec": 0.8,
+  "searchDurationMediumSec": 1.4,
+  "searchDurationLargeSecuredSec": 2.0,
+  "sizeSlots": {
+    "Small": { "minItems": 1, "maxItems": 2 },
+    "Medium": { "minItems": 1, "maxItems": 3 },
+    "LargeSecured": { "minItems": 1, "maxItems": 3 }
+  },
+  "sectorOrder": [
+    "sector_01_lindenstrasse",
+    "sector_02_altstadt",
+    "sector_03_klaerwerk",
+    "sector_04_klinik",
+    "sector_05_bahnhof",
+    "sector_06_chemiepark"
+  ],
+  "excludedItemIds": [
+    "key_raider_outpost"
+  ],
+  "highTierLockedInFootSectors": [
+    "gun_sniper_308",
+    "gun_dmr_sks",
+    "mod_scope_6x",
+    "ammo_308"
+  ],
+  "rareItemIds": [
+    "med_antidote",
+    "gun_pistol_9mm",
+    "gun_smg_9mm",
+    "gun_shotgun_12g",
+    "gun_carbine_556",
+    "gun_dmr_sks",
+    "gun_sniper_308",
+    "ammo_556",
+    "ammo_762",
+    "ammo_308",
+    "mod_suppressor",
+    "mod_red_dot",
+    "mod_extended_mag",
+    "mod_tactical_light",
+    "mod_muzzle_brake",
+    "mod_scope_3x",
+    "mod_scope_6x",
+    "mod_quick_mag",
+    "mod_laser_sight",
+    "mod_vertical_grip",
+    "mod_bipod",
+    "mod_tactical_stock"
+  ],
+  "specialRolls": {
+    "medCoolerAntidoteChanceBySector": [0.050, 0.060, 0.072, 0.190, 0.088, 0.180],
+    "medCabinetAntidoteChanceBySector": [0.018, 0.022, 0.028, 0.070, 0.032, 0.065],
+    "medCartAntidoteChanceBySector": [0.017, 0.021, 0.026, 0.064, 0.029, 0.058],
+    "weaponLockerFirearmChanceBySector": [0.095, 0.115, 0.130, 0.150, 0.175, 0.180],
+    "weaponLockerModChanceBySector": [0.220, 0.240, 0.260, 0.280, 0.305, 0.320],
+    "securitySafeFirearmChanceBySector": [0.040, 0.048, 0.055, 0.065, 0.076, 0.080],
+    "securitySafeModChanceBySector": [0.150, 0.170, 0.190, 0.210, 0.228, 0.240],
+    "ammoCrateModChanceBySector": [0.060, 0.070, 0.080, 0.085, 0.095, 0.100]
+  },
+  "containerSpecs": [
+    { "kind": "CardboardBoxes", "sizeClass": "Small", "footprintWidth": 0.90, "footprintDepth": 0.56, "displayLabel": "Kartonstapel" },
+    { "kind": "FilingCabinet", "sizeClass": "Medium", "footprintWidth": 0.58, "footprintDepth": 0.72, "displayLabel": "Aktenschrank" },
+    { "kind": "MedCabinet", "sizeClass": "Medium", "footprintWidth": 0.76, "footprintDepth": 0.42, "displayLabel": "Medizinschrank" },
+    { "kind": "MedCase", "sizeClass": "Small", "footprintWidth": 0.58, "footprintDepth": 0.40, "displayLabel": "Verbandkasten" },
+    { "kind": "MedCooler", "sizeClass": "LargeSecured", "footprintWidth": 0.66, "footprintDepth": 0.68, "displayLabel": "Medizin-Kühlschrank" },
+    { "kind": "MedCart", "sizeClass": "Medium", "footprintWidth": 0.90, "footprintDepth": 0.50, "displayLabel": "Behandlungswagen" },
+    { "kind": "Safe", "sizeClass": "LargeSecured", "footprintWidth": 0.66, "footprintDepth": 0.64, "displayLabel": "Tresor" },
+    { "kind": "AmmoCrate", "sizeClass": "Small", "footprintWidth": 0.86, "footprintDepth": 0.46, "displayLabel": "Munitionskiste" },
+    { "kind": "WeaponLocker", "sizeClass": "LargeSecured", "footprintWidth": 0.94, "footprintDepth": 0.56, "displayLabel": "Waffenschrank" },
+    { "kind": "Locker", "sizeClass": "Medium", "footprintWidth": 0.80, "footprintDepth": 0.68, "displayLabel": "Spind" },
+    { "kind": "Wardrobe", "sizeClass": "LargeSecured", "footprintWidth": 1.10, "footprintDepth": 0.76, "displayLabel": "Kleiderschrank" },
+    { "kind": "Toolbox", "sizeClass": "Medium", "footprintWidth": 0.76, "footprintDepth": 0.48, "displayLabel": "Werkzeugwagen" },
+    { "kind": "Workbench", "sizeClass": "LargeSecured", "footprintWidth": 1.24, "footprintDepth": 0.66, "displayLabel": "Werkbank" },
+    { "kind": "PartsShelf", "sizeClass": "LargeSecured", "footprintWidth": 1.12, "footprintDepth": 0.48, "displayLabel": "Teile-Regal" },
+    { "kind": "KitchenPantry", "sizeClass": "Medium", "footprintWidth": 1.03, "footprintDepth": 0.58, "displayLabel": "Vorratsschrank" },
+    { "kind": "PalletStack", "sizeClass": "LargeSecured", "footprintWidth": 1.20, "footprintDepth": 0.80, "displayLabel": "Palettenlager" },
+    { "kind": "ChemHazardDrum", "sizeClass": "Medium", "footprintWidth": 0.94, "footprintDepth": 0.66, "displayLabel": "Gefahrgut-Fass" },
+    { "kind": "ServerRack", "sizeClass": "LargeSecured", "footprintWidth": 0.72, "footprintDepth": 0.72, "displayLabel": "Serverschrank" },
+    { "kind": "ComputerDesk", "sizeClass": "Medium", "footprintWidth": 1.14, "footprintDepth": 0.62, "displayLabel": "PC-Arbeitsplatz" },
+    { "kind": "ControlConsole", "sizeClass": "LargeSecured", "footprintWidth": 1.10, "footprintDepth": 0.66, "displayLabel": "Steuerpult" },
+    { "kind": "RadioStation", "sizeClass": "Medium", "footprintWidth": 0.78, "footprintDepth": 0.48, "displayLabel": "Funkstation" },
+    { "kind": "Fridge", "sizeClass": "LargeSecured", "footprintWidth": 0.62, "footprintDepth": 0.64, "displayLabel": "Kühlschrank" },
+    { "kind": "Dresser", "sizeClass": "Medium", "footprintWidth": 0.95, "footprintDepth": 0.49, "displayLabel": "Kommode" },
+    { "kind": "WoodShelf", "sizeClass": "Medium", "footprintWidth": 1.00, "footprintDepth": 0.38, "displayLabel": "Holzregal" },
+    { "kind": "DuffelBag", "sizeClass": "Small", "footprintWidth": 0.68, "footprintDepth": 0.34, "displayLabel": "Reisetasche" }
+  ],
+  "forbiddenVisualKindsByBuildingClass": {
+    "Residential": [
+      "WeaponLocker",
+      "AmmoCrate",
+      "ServerRack",
+      "ControlConsole",
+      "MedCooler",
+      "MedCart",
+      "ChemHazardDrum",
+      "RadioStation"
+    ],
+    "MedicalPoi": [
+      "WeaponLocker",
+      "AmmoCrate",
+      "RadioStation"
+    ],
+    "RetailCivilPoi": [
+      "WeaponLocker",
+      "AmmoCrate",
+      "MedCooler",
+      "MedCart",
+      "ChemHazardDrum",
+      "RadioStation",
+      "ControlConsole"
+    ],
+    "WorkshopIndustrialPoi": [
+      "WeaponLocker",
+      "AmmoCrate",
+      "MedCooler",
+      "MedCart",
+      "Wardrobe",
+      "Dresser"
+    ],
+    "SecurityMilitaryPoi": [
+      "KitchenPantry",
+      "Fridge",
+      "Wardrobe",
+      "Dresser",
+      "MedCooler",
+      "MedCart",
+      "ChemHazardDrum"
+    ],
+    "OutdoorCheckpoint": [
+      "CardboardBoxes",
+      "FilingCabinet",
+      "MedCabinet",
+      "MedCooler",
+      "MedCart",
+      "Wardrobe",
+      "Toolbox",
+      "Workbench",
+      "PartsShelf",
+      "KitchenPantry",
+      "PalletStack",
+      "ChemHazardDrum",
+      "ServerRack",
+      "ComputerDesk",
+      "ControlConsole",
+      "Fridge",
+      "Dresser",
+      "WoodShelf"
+    ],
+    "OutdoorConstructionLoading": [
+      "FilingCabinet",
+      "MedCabinet",
+      "MedCase",
+      "MedCooler",
+      "MedCart",
+      "Safe",
+      "AmmoCrate",
+      "WeaponLocker",
+      "Locker",
+      "Wardrobe",
+      "Workbench",
+      "KitchenPantry",
+      "ServerRack",
+      "ComputerDesk",
+      "ControlConsole",
+      "RadioStation",
+      "Fridge",
+      "Dresser",
+      "WoodShelf",
+      "DuffelBag"
+    ],
+    "OutdoorGardenShed": [
+      "FilingCabinet",
+      "MedCabinet",
+      "MedCase",
+      "MedCooler",
+      "MedCart",
+      "Safe",
+      "AmmoCrate",
+      "WeaponLocker",
+      "Locker",
+      "Wardrobe",
+      "Workbench",
+      "PartsShelf",
+      "KitchenPantry",
+      "PalletStack",
+      "ChemHazardDrum",
+      "ServerRack",
+      "ComputerDesk",
+      "ControlConsole",
+      "RadioStation",
+      "Fridge",
+      "Dresser"
+    ]
+  },
+  "roomVisualRules": [
+    {
+      "buildingClass": "Residential",
+      "roomType": "KitchenPantry",
+      "visuals": [
+        { "kind": "KitchenPantry", "weight": 34 },
+        { "kind": "Fridge", "weight": 32 },
+        { "kind": "WoodShelf", "weight": 20 },
+        { "kind": "CardboardBoxes", "weight": 14 }
+      ]
+    },
+    {
+      "buildingClass": "Residential",
+      "roomType": "LivingBedroomHall",
+      "visuals": [
+        { "kind": "Dresser", "weight": 28 },
+        { "kind": "Wardrobe", "weight": 26 },
+        { "kind": "WoodShelf", "weight": 20 },
+        { "kind": "CardboardBoxes", "weight": 14 },
+        { "kind": "DuffelBag", "weight": 12 }
+      ]
+    },
+    {
+      "buildingClass": "Residential",
+      "roomType": "Bathroom",
+      "visuals": [
+        { "kind": "MedCabinet", "weight": 62 },
+        { "kind": "MedCase", "weight": 38 }
+      ]
+    },
+    {
+      "buildingClass": "Residential",
+      "roomType": "StudyOffice",
+      "visuals": [
+        { "kind": "FilingCabinet", "weight": 34 },
+        { "kind": "ComputerDesk", "weight": 38 },
+        { "kind": "WoodShelf", "weight": 28 }
+      ]
+    },
+    {
+      "buildingClass": "Residential",
+      "roomType": "GarageBasementShed",
+      "visuals": [
+        { "kind": "Toolbox", "weight": 28 },
+        { "kind": "PartsShelf", "weight": 24 },
+        { "kind": "CardboardBoxes", "weight": 22 },
+        { "kind": "WoodShelf", "weight": 14 },
+        { "kind": "DuffelBag", "weight": 12 }
+      ]
+    },
+    {
+      "buildingClass": "MedicalPoi",
+      "roomType": "MedicalTreatment",
+      "visuals": [
+        { "kind": "MedCabinet", "weight": 30 },
+        { "kind": "MedCase", "weight": 24 },
+        { "kind": "MedCooler", "weight": 22 },
+        { "kind": "MedCart", "weight": 24 }
+      ]
+    },
+    {
+      "buildingClass": "MedicalPoi",
+      "roomType": "PharmacyLab",
+      "visuals": [
+        { "kind": "MedCabinet", "weight": 30 },
+        { "kind": "MedCooler", "weight": 32 },
+        { "kind": "MedCart", "weight": 20 },
+        { "kind": "MedCase", "weight": 18 }
+      ]
+    },
+    {
+      "buildingClass": "MedicalPoi",
+      "roomType": "StudyOffice",
+      "visuals": [
+        { "kind": "FilingCabinet", "weight": 36 },
+        { "kind": "ComputerDesk", "weight": 38 },
+        { "kind": "CardboardBoxes", "weight": 16 },
+        { "kind": "Fridge", "weight": 10 }
+      ]
+    },
+    {
+      "buildingClass": "MedicalPoi",
+      "roomType": "StorageWarehouse",
+      "visuals": [
+        { "kind": "CardboardBoxes", "weight": 34 },
+        { "kind": "MedCase", "weight": 24 },
+        { "kind": "MedCabinet", "weight": 20 },
+        { "kind": "FilingCabinet", "weight": 12 },
+        { "kind": "Fridge", "weight": 10 }
+      ]
+    },
+    {
+      "buildingClass": "MedicalPoi",
+      "roomType": "Breakroom",
+      "visuals": [
+        { "kind": "Fridge", "weight": 36 },
+        { "kind": "KitchenPantry", "weight": 26 },
+        { "kind": "Locker", "weight": 20 },
+        { "kind": "CardboardBoxes", "weight": 18 }
+      ]
+    },
+    {
+      "buildingClass": "RetailCivilPoi",
+      "roomType": "RetailSales",
+      "visuals": [
+        { "kind": "WoodShelf", "weight": 28 },
+        { "kind": "KitchenPantry", "weight": 24 },
+        { "kind": "Fridge", "weight": 22 },
+        { "kind": "CardboardBoxes", "weight": 26 }
+      ]
+    },
+    {
+      "buildingClass": "RetailCivilPoi",
+      "roomType": "StorageWarehouse",
+      "visuals": [
+        { "kind": "PalletStack", "weight": 30 },
+        { "kind": "CardboardBoxes", "weight": 32 },
+        { "kind": "WoodShelf", "weight": 22 },
+        { "kind": "KitchenPantry", "weight": 16 }
+      ]
+    },
+    {
+      "buildingClass": "RetailCivilPoi",
+      "roomType": "StudyOffice",
+      "visuals": [
+        { "kind": "FilingCabinet", "weight": 36 },
+        { "kind": "ComputerDesk", "weight": 36 },
+        { "kind": "CardboardBoxes", "weight": 16 },
+        { "kind": "Locker", "weight": 12 }
+      ]
+    },
+    {
+      "buildingClass": "RetailCivilPoi",
+      "roomType": "KitchenPantry",
+      "visuals": [
+        { "kind": "KitchenPantry", "weight": 38 },
+        { "kind": "Fridge", "weight": 34 },
+        { "kind": "WoodShelf", "weight": 16 },
+        { "kind": "CardboardBoxes", "weight": 12 }
+      ]
+    },
+    {
+      "buildingClass": "RetailCivilPoi",
+      "roomType": "Breakroom",
+      "visuals": [
+        { "kind": "Fridge", "weight": 30 },
+        { "kind": "KitchenPantry", "weight": 26 },
+        { "kind": "Locker", "weight": 26 },
+        { "kind": "CardboardBoxes", "weight": 18 }
+      ]
+    },
+    {
+      "buildingClass": "RetailCivilPoi",
+      "roomType": "Bathroom",
+      "visuals": [
+        { "kind": "MedCabinet", "weight": 55 },
+        { "kind": "MedCase", "weight": 45 }
+      ]
+    },
+    {
+      "buildingClass": "WorkshopIndustrialPoi",
+      "roomType": "WorkshopIndustrial",
+      "visuals": [
+        { "kind": "Toolbox", "weight": 24 },
+        { "kind": "Workbench", "weight": 22 },
+        { "kind": "PartsShelf", "weight": 24 },
+        { "kind": "PalletStack", "weight": 14 },
+        { "kind": "ChemHazardDrum", "weight": 16 }
+      ]
+    },
+    {
+      "buildingClass": "WorkshopIndustrialPoi",
+      "roomType": "StorageWarehouse",
+      "visuals": [
+        { "kind": "PalletStack", "weight": 28 },
+        { "kind": "PartsShelf", "weight": 24 },
+        { "kind": "ChemHazardDrum", "weight": 20 },
+        { "kind": "CardboardBoxes", "weight": 16 },
+        { "kind": "Toolbox", "weight": 12 }
+      ]
+    },
+    {
+      "buildingClass": "WorkshopIndustrialPoi",
+      "roomType": "TechControlRoom",
+      "visuals": [
+        { "kind": "ServerRack", "weight": 34 },
+        { "kind": "ControlConsole", "weight": 34 },
+        { "kind": "ComputerDesk", "weight": 20 },
+        { "kind": "Toolbox", "weight": 12 }
+      ]
+    },
+    {
+      "buildingClass": "WorkshopIndustrialPoi",
+      "roomType": "Breakroom",
+      "visuals": [
+        { "kind": "Fridge", "weight": 34 },
+        { "kind": "Locker", "weight": 40 },
+        { "kind": "KitchenPantry", "weight": 14 },
+        { "kind": "CardboardBoxes", "weight": 12 }
+      ]
+    },
+    {
+      "buildingClass": "WorkshopIndustrialPoi",
+      "roomType": "StudyOffice",
+      "visuals": [
+        { "kind": "FilingCabinet", "weight": 34 },
+        { "kind": "ComputerDesk", "weight": 38 },
+        { "kind": "Locker", "weight": 16 },
+        { "kind": "CardboardBoxes", "weight": 12 }
+      ]
+    },
+    {
+      "buildingClass": "SecurityMilitaryPoi",
+      "roomType": "SecurityArmory",
+      "visuals": [
+        { "kind": "WeaponLocker", "weight": 34 },
+        { "kind": "AmmoCrate", "weight": 30 },
+        { "kind": "Safe", "weight": 14 },
+        { "kind": "Locker", "weight": 12 },
+        { "kind": "DuffelBag", "weight": 10 }
+      ]
+    },
+    {
+      "buildingClass": "SecurityMilitaryPoi",
+      "roomType": "GuardPost",
+      "visuals": [
+        { "kind": "Locker", "weight": 24 },
+        { "kind": "RadioStation", "weight": 16 },
+        { "kind": "AmmoCrate", "weight": 22 },
+        { "kind": "WeaponLocker", "weight": 16 },
+        { "kind": "Safe", "weight": 10 },
+        { "kind": "MedCase", "weight": 6 },
+        { "kind": "DuffelBag", "weight": 6 }
+      ]
+    },
+    {
+      "buildingClass": "SecurityMilitaryPoi",
+      "roomType": "TechControlRoom",
+      "visuals": [
+        { "kind": "RadioStation", "weight": 42 },
+        { "kind": "Locker", "weight": 22 },
+        { "kind": "Safe", "weight": 14 },
+        { "kind": "AmmoCrate", "weight": 12 },
+        { "kind": "DuffelBag", "weight": 10 }
+      ]
+    },
+    {
+      "buildingClass": "OutdoorCheckpoint",
+      "roomType": "OutdoorCheckpoint",
+      "visuals": [
+        { "kind": "AmmoCrate", "weight": 30 },
+        { "kind": "WeaponLocker", "weight": 16 },
+        { "kind": "RadioStation", "weight": 14 },
+        { "kind": "Locker", "weight": 14 },
+        { "kind": "Safe", "weight": 8 },
+        { "kind": "MedCase", "weight": 9 },
+        { "kind": "DuffelBag", "weight": 9 }
+      ]
+    },
+    {
+      "buildingClass": "OutdoorConstructionLoading",
+      "roomType": "OutdoorLoading",
+      "visuals": [
+        { "kind": "Toolbox", "weight": 24 },
+        { "kind": "PalletStack", "weight": 22 },
+        { "kind": "PartsShelf", "weight": 20 },
+        { "kind": "CardboardBoxes", "weight": 18 },
+        { "kind": "ChemHazardDrum", "weight": 16 }
+      ]
+    },
+    {
+      "buildingClass": "OutdoorGardenShed",
+      "roomType": "OutdoorShed",
+      "visuals": [
+        { "kind": "Toolbox", "weight": 28 },
+        { "kind": "WoodShelf", "weight": 26 },
+        { "kind": "CardboardBoxes", "weight": 26 },
+        { "kind": "DuffelBag", "weight": 20 }
+      ]
+    }
+  ],
+  "lootTables": {
+    "res_kitchen": [
+      { "itemId": "loot_canned_food", "weight": 40, "minQty": 1, "maxQty": 2, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "loot_water_bottle", "weight": 40, "minQty": 1, "maxQty": 2, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "med_bandage", "weight": 10, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "loot_scrap_metal", "weight": 6, "minQty": 1, "maxQty": 2, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "melee_combat_knife", "weight": 4, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] }
+    ],
+    "res_living": [
+      { "itemId": "loot_canned_food", "weight": 26, "minQty": 1, "maxQty": 2, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "loot_water_bottle", "weight": 26, "minQty": 1, "maxQty": 2, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "med_bandage", "weight": 18, "minQty": 1, "maxQty": 2, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "loot_scrap_metal", "weight": 14, "minQty": 1, "maxQty": 2, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "loot_electronics", "weight": 6, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.2, 1.0, 1.0, 1.0, 1.1] },
+      { "itemId": "loot_med_kit", "weight": 4, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.1, 1.0, 1.2, 1.0, 1.0] },
+      { "itemId": "melee_baseball_bat", "weight": 3, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "melee_combat_knife", "weight": 3, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] }
+    ],
+    "res_bath": [
+      { "itemId": "med_bandage", "weight": 62, "minQty": 1, "maxQty": 2, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "loot_med_kit", "weight": 18, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.1, 1.1, 1.3, 1.0, 1.1] },
+      { "itemId": "loot_water_bottle", "weight": 12, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "loot_scrap_metal", "weight": 8, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] }
+    ],
+    "res_office": [
+      { "itemId": "loot_electronics", "weight": 30, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.4, 1.1, 1.2, 1.2, 1.4] },
+      { "itemId": "loot_scrap_metal", "weight": 20, "minQty": 1, "maxQty": 2, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "loot_canned_food", "weight": 18, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "loot_water_bottle", "weight": 18, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "med_bandage", "weight": 10, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "loot_med_kit", "weight": 4, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.2, 1.0, 1.0] }
+    ],
+    "res_private_safe": [
+      { "itemId": "loot_electronics", "weight": 34, "minQty": 1, "maxQty": 2, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.3, 1.1, 1.2, 1.2, 1.4] },
+      { "itemId": "loot_med_kit", "weight": 22, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.1, 1.0, 1.2, 1.0, 1.0] },
+      { "itemId": "med_bandage", "weight": 18, "minQty": 1, "maxQty": 2, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "loot_canned_food", "weight": 10, "minQty": 1, "maxQty": 2, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "loot_water_bottle", "weight": 10, "minQty": 1, "maxQty": 2, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "loot_scrap_metal", "weight": 6, "minQty": 1, "maxQty": 2, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] }
+    ],
+    "res_garage": [
+      { "itemId": "loot_scrap_metal", "weight": 28, "minQty": 1, "maxQty": 3, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.4, 1.0, 1.0, 1.0] },
+      { "itemId": "loot_vehicle_parts", "weight": 9, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [0.9, 1.0, 1.8, 1.1, 1.1, 1.3] },
+      { "itemId": "loot_fuel_canister", "weight": 8, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [0.9, 1.0, 1.8, 1.1, 1.1, 1.3] },
+      { "itemId": "loot_canned_food", "weight": 14, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "loot_water_bottle", "weight": 13, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "med_bandage", "weight": 8, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "loot_electronics", "weight": 4, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.2, 1.0, 1.0, 1.0, 1.2] },
+      { "itemId": "melee_crowbar", "weight": 5, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.2, 1.0, 1.0, 1.0] },
+      { "itemId": "melee_pipe_wrench", "weight": 4, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.2, 1.0, 1.0, 1.0] },
+      { "itemId": "melee_baseball_bat", "weight": 4, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "melee_combat_knife", "weight": 3, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] }
+    ],
+    "med_core": [
+      { "itemId": "med_bandage", "weight": 42, "minQty": 1, "maxQty": 2, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "loot_med_kit", "weight": 26, "minQty": 1, "maxQty": 2, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.1, 1.1, 1.4, 1.1, 1.2] },
+      { "itemId": "loot_med_supplies", "weight": 28, "minQty": 1, "maxQty": 2, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [0.9, 1.0, 1.3, 1.5, 1.1, 1.6] },
+      { "itemId": "loot_water_bottle", "weight": 4, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] }
+    ],
+    "med_office": [
+      { "itemId": "loot_electronics", "weight": 32, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.2, 1.1, 1.4, 1.1, 1.5] },
+      { "itemId": "loot_med_supplies", "weight": 20, "minQty": 1, "maxQty": 2, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [0.9, 1.0, 1.2, 1.4, 1.0, 1.5] },
+      { "itemId": "med_bandage", "weight": 20, "minQty": 1, "maxQty": 2, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "loot_water_bottle", "weight": 14, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "loot_canned_food", "weight": 14, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] }
+    ],
+    "retail_general": [
+      { "itemId": "loot_canned_food", "weight": 32, "minQty": 1, "maxQty": 2, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.1, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "loot_water_bottle", "weight": 32, "minQty": 1, "maxQty": 2, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.1, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "med_bandage", "weight": 14, "minQty": 1, "maxQty": 2, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "loot_scrap_metal", "weight": 10, "minQty": 1, "maxQty": 2, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.1, 1.0, 1.0, 1.0] },
+      { "itemId": "loot_electronics", "weight": 8, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.3, 1.0, 1.0, 1.0, 1.2] },
+      { "itemId": "loot_med_kit", "weight": 4, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.2, 1.0, 1.0] }
+    ],
+    "workshop_general": [
+      { "itemId": "loot_scrap_metal", "weight": 26, "minQty": 1, "maxQty": 3, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.1, 1.5, 1.0, 1.0, 1.1] },
+      { "itemId": "loot_vehicle_parts", "weight": 15, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [0.9, 1.0, 1.8, 1.1, 1.1, 1.4] },
+      { "itemId": "loot_fuel_canister", "weight": 14, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [0.9, 1.0, 1.8, 1.1, 1.1, 1.5] },
+      { "itemId": "loot_electronics", "weight": 14, "minQty": 1, "maxQty": 2, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [0.9, 1.3, 1.1, 1.2, 1.1, 1.5] },
+      { "itemId": "loot_med_supplies", "weight": 8, "minQty": 1, "maxQty": 2, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [0.8, 0.9, 1.5, 1.2, 1.0, 1.5] },
+      { "itemId": "melee_crowbar", "weight": 6, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.2, 1.0, 1.0, 1.0] },
+      { "itemId": "melee_pipe_wrench", "weight": 5, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.1, 1.2, 1.0, 1.0, 1.0] },
+      { "itemId": "melee_machete", "weight": 3.5, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [0.9, 1.0, 1.2, 1.0, 1.0, 1.1] },
+      { "itemId": "melee_fire_axe", "weight": 3.5, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [0.9, 1.0, 1.2, 1.0, 1.0, 1.1] },
+      { "itemId": "melee_sledgehammer", "weight": 2.5, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [0.8, 1.0, 1.3, 1.1, 1.1, 1.2] },
+      { "itemId": "med_bandage", "weight": 2.5, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] }
+    ],
+    "workshop_tech": [
+      { "itemId": "loot_electronics", "weight": 44, "minQty": 1, "maxQty": 2, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.3, 1.2, 1.3, 1.2, 1.6] },
+      { "itemId": "loot_scrap_metal", "weight": 22, "minQty": 1, "maxQty": 3, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.3, 1.0, 1.0, 1.1] },
+      { "itemId": "loot_vehicle_parts", "weight": 14, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [0.9, 1.0, 1.6, 1.0, 1.0, 1.3] },
+      { "itemId": "loot_med_supplies", "weight": 10, "minQty": 1, "maxQty": 2, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [0.8, 0.9, 1.4, 1.2, 1.0, 1.5] },
+      { "itemId": "loot_fuel_canister", "weight": 6, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [0.8, 0.9, 1.5, 1.0, 1.0, 1.4] },
+      { "itemId": "melee_pipe_wrench", "weight": 4, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.1, 1.0, 1.0, 1.0] }
+    ],
+    "sec_firearms": [
+      { "itemId": "gun_pistol_9mm", "weight": 34, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": true, "sectorWeights": [1.4, 1.2, 1.0, 1.0, 0.9, 0.9] },
+      { "itemId": "gun_shotgun_12g", "weight": 25, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": true, "sectorWeights": [1.0, 1.1, 1.1, 1.0, 1.1, 1.0] },
+      { "itemId": "gun_smg_9mm", "weight": 24, "minQty": 1, "maxQty": 1, "minSector": 2, "maxSector": 6, "isRare": true, "sectorWeights": [0.0, 1.0, 1.1, 1.1, 1.2, 1.1] },
+      { "itemId": "gun_carbine_556", "weight": 10, "minQty": 1, "maxQty": 1, "minSector": 3, "maxSector": 6, "isRare": true, "sectorWeights": [0.0, 0.0, 0.9, 1.0, 1.5, 1.4] },
+      { "itemId": "gun_dmr_sks", "weight": 5, "minQty": 1, "maxQty": 1, "minSector": 4, "maxSector": 6, "isRare": true, "sectorWeights": [0.0, 0.0, 0.0, 0.9, 1.5, 1.4] },
+      { "itemId": "gun_sniper_308", "weight": 2.5, "minQty": 1, "maxQty": 1, "minSector": 4, "maxSector": 6, "isRare": true, "sectorWeights": [0.0, 0.0, 0.0, 0.8, 1.6, 1.5] }
+    ],
+    "sec_ammo": [
+      { "itemId": "ammo_9mm", "weight": 38, "minQty": 6, "maxQty": 14, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.3, 1.2, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "ammo_12g", "weight": 24, "minQty": 4, "maxQty": 8, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.1, 1.1, 1.0, 1.0, 1.1, 1.0] },
+      { "itemId": "ammo_556", "weight": 18, "minQty": 6, "maxQty": 14, "minSector": 3, "maxSector": 6, "isRare": true, "sectorWeights": [0.0, 0.0, 1.0, 1.1, 1.6, 1.4] },
+      { "itemId": "ammo_762", "weight": 14, "minQty": 6, "maxQty": 12, "minSector": 3, "maxSector": 6, "isRare": true, "sectorWeights": [0.0, 0.0, 0.9, 1.0, 1.5, 1.3] },
+      { "itemId": "ammo_308", "weight": 6, "minQty": 4, "maxQty": 8, "minSector": 4, "maxSector": 6, "isRare": true, "sectorWeights": [0.0, 0.0, 0.0, 0.8, 1.5, 1.3] }
+    ],
+    "sec_mods": [
+      { "itemId": "mod_tactical_light", "weight": 16, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": true, "sectorWeights": [1.2, 1.1, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "mod_red_dot", "weight": 14, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": true, "sectorWeights": [1.1, 1.1, 1.0, 1.0, 1.1, 1.0] },
+      { "itemId": "mod_quick_mag", "weight": 14, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": true, "sectorWeights": [1.1, 1.1, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "mod_extended_mag", "weight": 12, "minQty": 1, "maxQty": 1, "minSector": 2, "maxSector": 6, "isRare": true, "sectorWeights": [0.0, 1.0, 1.0, 1.0, 1.2, 1.1] },
+      { "itemId": "mod_muzzle_brake", "weight": 10, "minQty": 1, "maxQty": 1, "minSector": 2, "maxSector": 6, "isRare": true, "sectorWeights": [0.0, 1.0, 1.0, 1.0, 1.1, 1.1] },
+      { "itemId": "mod_vertical_grip", "weight": 10, "minQty": 1, "maxQty": 1, "minSector": 2, "maxSector": 6, "isRare": true, "sectorWeights": [0.0, 1.0, 1.0, 1.0, 1.2, 1.1] },
+      { "itemId": "mod_laser_sight", "weight": 10, "minQty": 1, "maxQty": 1, "minSector": 2, "maxSector": 6, "isRare": true, "sectorWeights": [0.0, 1.0, 1.0, 1.0, 1.2, 1.1] },
+      { "itemId": "mod_suppressor", "weight": 8, "minQty": 1, "maxQty": 1, "minSector": 3, "maxSector": 6, "isRare": true, "sectorWeights": [0.0, 0.0, 1.0, 1.1, 1.4, 1.3] },
+      { "itemId": "mod_tactical_stock", "weight": 8, "minQty": 1, "maxQty": 1, "minSector": 3, "maxSector": 6, "isRare": true, "sectorWeights": [0.0, 0.0, 1.0, 1.0, 1.3, 1.2] },
+      { "itemId": "mod_scope_3x", "weight": 8, "minQty": 1, "maxQty": 1, "minSector": 4, "maxSector": 6, "isRare": true, "sectorWeights": [0.0, 0.0, 0.0, 1.0, 1.4, 1.2] },
+      { "itemId": "mod_bipod", "weight": 7, "minQty": 1, "maxQty": 1, "minSector": 4, "maxSector": 6, "isRare": true, "sectorWeights": [0.0, 0.0, 0.0, 0.9, 1.4, 1.2] },
+      { "itemId": "mod_scope_6x", "weight": 5, "minQty": 1, "maxQty": 1, "minSector": 4, "maxSector": 6, "isRare": true, "sectorWeights": [0.0, 0.0, 0.0, 0.8, 1.5, 1.3] }
+    ],
+    "sec_mods_small": [
+      { "itemId": "mod_quick_mag", "weight": 36, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": true, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.1, 1.1] },
+      { "itemId": "mod_tactical_light", "weight": 36, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": true, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.1, 1.1] },
+      { "itemId": "mod_extended_mag", "weight": 28, "minQty": 1, "maxQty": 1, "minSector": 2, "maxSector": 6, "isRare": true, "sectorWeights": [0.0, 1.0, 1.0, 1.1, 1.2, 1.2] }
+    ],
+    "sec_support": [
+      { "itemId": "ammo_9mm", "weight": 30, "minQty": 6, "maxQty": 12, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.2, 1.1, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "ammo_12g", "weight": 18, "minQty": 4, "maxQty": 8, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.1, 1.0] },
+      { "itemId": "ammo_556", "weight": 14, "minQty": 6, "maxQty": 12, "minSector": 3, "maxSector": 6, "isRare": true, "sectorWeights": [0.0, 0.0, 1.0, 1.1, 1.5, 1.4] },
+      { "itemId": "ammo_762", "weight": 10, "minQty": 6, "maxQty": 10, "minSector": 3, "maxSector": 6, "isRare": true, "sectorWeights": [0.0, 0.0, 0.9, 1.0, 1.4, 1.3] },
+      { "itemId": "ammo_308", "weight": 5, "minQty": 4, "maxQty": 6, "minSector": 4, "maxSector": 6, "isRare": true, "sectorWeights": [0.0, 0.0, 0.0, 0.8, 1.4, 1.2] },
+      { "itemId": "melee_police_baton", "weight": 10, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "loot_electronics", "weight": 8, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.1, 1.0, 1.0, 1.2, 1.4] },
+      { "itemId": "med_bandage", "weight": 8, "minQty": 1, "maxQty": 2, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "loot_med_kit", "weight": 6, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] }
+    ],
+    "sec_safe_filler": [
+      { "itemId": "ammo_9mm", "weight": 34, "minQty": 8, "maxQty": 16, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.2, 1.1, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "ammo_12g", "weight": 18, "minQty": 4, "maxQty": 8, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "ammo_556", "weight": 14, "minQty": 6, "maxQty": 14, "minSector": 3, "maxSector": 6, "isRare": true, "sectorWeights": [0.0, 0.0, 1.0, 1.1, 1.5, 1.4] },
+      { "itemId": "ammo_762", "weight": 10, "minQty": 6, "maxQty": 12, "minSector": 3, "maxSector": 6, "isRare": true, "sectorWeights": [0.0, 0.0, 0.9, 1.0, 1.4, 1.3] },
+      { "itemId": "ammo_308", "weight": 5, "minQty": 4, "maxQty": 8, "minSector": 4, "maxSector": 6, "isRare": true, "sectorWeights": [0.0, 0.0, 0.0, 0.8, 1.4, 1.2] },
+      { "itemId": "loot_electronics", "weight": 16, "minQty": 1, "maxQty": 2, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.2, 1.0, 1.1, 1.2, 1.5] },
+      { "itemId": "loot_med_kit", "weight": 10, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "med_bandage", "weight": 8, "minQty": 1, "maxQty": 2, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] }
+    ],
+    "outdoor_construction": [
+      { "itemId": "loot_scrap_metal", "weight": 28, "minQty": 1, "maxQty": 3, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.4, 1.0, 1.0, 1.1] },
+      { "itemId": "loot_vehicle_parts", "weight": 16, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [0.9, 1.0, 1.7, 1.1, 1.1, 1.3] },
+      { "itemId": "loot_fuel_canister", "weight": 16, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [0.9, 1.0, 1.7, 1.1, 1.1, 1.4] },
+      { "itemId": "loot_electronics", "weight": 10, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [0.9, 1.2, 1.1, 1.1, 1.1, 1.4] },
+      { "itemId": "loot_med_supplies", "weight": 6, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [0.8, 0.9, 1.4, 1.1, 1.0, 1.4] },
+      { "itemId": "melee_crowbar", "weight": 6, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.1, 1.0, 1.0, 1.0] },
+      { "itemId": "melee_pipe_wrench", "weight": 5, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.1, 1.0, 1.0, 1.0] },
+      { "itemId": "melee_fire_axe", "weight": 4, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [0.9, 1.0, 1.2, 1.0, 1.0, 1.0] },
+      { "itemId": "melee_sledgehammer", "weight": 3, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [0.8, 1.0, 1.2, 1.1, 1.1, 1.2] },
+      { "itemId": "melee_machete", "weight": 3, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [0.9, 1.0, 1.1, 1.0, 1.0, 1.1] },
+      { "itemId": "med_bandage", "weight": 3, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] }
+    ]
+  },
+  "looseItemTables": {
+    "res_floor": [
+      { "itemId": "loot_canned_food", "weight": 26, "minQty": 1, "maxQty": 2, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "loot_water_bottle", "weight": 26, "minQty": 1, "maxQty": 2, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "med_bandage", "weight": 15, "minQty": 1, "maxQty": 2, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "loot_scrap_metal", "weight": 15, "minQty": 1, "maxQty": 2, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.2, 1.0, 1.0, 1.0] },
+      { "itemId": "loot_electronics", "weight": 5, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.2, 1.0, 1.0, 1.0, 1.2] },
+      { "itemId": "loot_med_kit", "weight": 4, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.2, 1.0, 1.0] },
+      { "itemId": "melee_crowbar", "weight": 3, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "melee_baseball_bat", "weight": 3, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "melee_combat_knife", "weight": 3, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] }
+    ],
+    "res_counter": [
+      { "itemId": "loot_canned_food", "weight": 26, "minQty": 1, "maxQty": 2, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "loot_water_bottle", "weight": 26, "minQty": 1, "maxQty": 2, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "med_bandage", "weight": 22, "minQty": 1, "maxQty": 2, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "loot_scrap_metal", "weight": 10, "minQty": 1, "maxQty": 2, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "loot_electronics", "weight": 6, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.2, 1.0, 1.0, 1.0, 1.1] },
+      { "itemId": "loot_med_kit", "weight": 6, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.2, 1.0, 1.0] },
+      { "itemId": "melee_combat_knife", "weight": 4, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] }
+    ],
+    "res_garage": [
+      { "itemId": "loot_scrap_metal", "weight": 26, "minQty": 1, "maxQty": 3, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.4, 1.0, 1.0, 1.0] },
+      { "itemId": "loot_vehicle_parts", "weight": 12, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [0.9, 1.0, 1.8, 1.1, 1.1, 1.3] },
+      { "itemId": "loot_fuel_canister", "weight": 12, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [0.9, 1.0, 1.8, 1.1, 1.1, 1.3] },
+      { "itemId": "loot_canned_food", "weight": 12, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "loot_water_bottle", "weight": 12, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "med_bandage", "weight": 8, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "loot_electronics", "weight": 4, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.2, 1.0, 1.0, 1.0, 1.2] },
+      { "itemId": "melee_crowbar", "weight": 5, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.2, 1.0, 1.0, 1.0] },
+      { "itemId": "melee_pipe_wrench", "weight": 4, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.2, 1.0, 1.0, 1.0] },
+      { "itemId": "melee_baseball_bat", "weight": 3, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "melee_combat_knife", "weight": 2, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] }
+    ],
+    "poi_medical": [
+      { "itemId": "med_bandage", "weight": 40, "minQty": 1, "maxQty": 2, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "loot_med_kit", "weight": 24, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.1, 1.1, 1.4, 1.1, 1.2] },
+      { "itemId": "loot_med_supplies", "weight": 26, "minQty": 1, "maxQty": 2, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [0.9, 1.0, 1.3, 1.5, 1.1, 1.5] },
+      { "itemId": "loot_water_bottle", "weight": 6, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "loot_electronics", "weight": 4, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.1, 1.0, 1.3, 1.0, 1.4] }
+    ],
+    "poi_retail": [
+      { "itemId": "loot_canned_food", "weight": 32, "minQty": 1, "maxQty": 2, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.1, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "loot_water_bottle", "weight": 32, "minQty": 1, "maxQty": 2, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.1, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "med_bandage", "weight": 14, "minQty": 1, "maxQty": 2, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "loot_scrap_metal", "weight": 10, "minQty": 1, "maxQty": 2, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "loot_electronics", "weight": 8, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.3, 1.0, 1.0, 1.0, 1.2] },
+      { "itemId": "loot_med_kit", "weight": 4, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.2, 1.0, 1.0] }
+    ],
+    "poi_workshop": [
+      { "itemId": "loot_scrap_metal", "weight": 26, "minQty": 1, "maxQty": 3, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.4, 1.0, 1.0, 1.1] },
+      { "itemId": "loot_vehicle_parts", "weight": 15, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [0.9, 1.0, 1.8, 1.1, 1.1, 1.4] },
+      { "itemId": "loot_fuel_canister", "weight": 15, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [0.9, 1.0, 1.8, 1.1, 1.1, 1.5] },
+      { "itemId": "loot_electronics", "weight": 14, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [0.9, 1.3, 1.1, 1.2, 1.1, 1.5] },
+      { "itemId": "loot_med_supplies", "weight": 7, "minQty": 1, "maxQty": 2, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [0.8, 0.9, 1.4, 1.2, 1.0, 1.5] },
+      { "itemId": "melee_crowbar", "weight": 6, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.1, 1.0, 1.0, 1.0] },
+      { "itemId": "melee_pipe_wrench", "weight": 5, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.1, 1.0, 1.0, 1.0] },
+      { "itemId": "melee_machete", "weight": 3, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [0.9, 1.0, 1.1, 1.0, 1.0, 1.1] },
+      { "itemId": "melee_fire_axe", "weight": 3, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [0.9, 1.0, 1.1, 1.0, 1.0, 1.1] },
+      { "itemId": "melee_sledgehammer", "weight": 3, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [0.8, 1.0, 1.2, 1.1, 1.1, 1.2] },
+      { "itemId": "med_bandage", "weight": 3, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] }
+    ],
+    "poi_security": [
+      { "itemId": "ammo_9mm", "weight": 26, "minQty": 6, "maxQty": 12, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.3, 1.2, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "ammo_12g", "weight": 16, "minQty": 4, "maxQty": 8, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.1, 1.1, 1.0, 1.0, 1.1, 1.0] },
+      { "itemId": "ammo_556", "weight": 14, "minQty": 6, "maxQty": 12, "minSector": 3, "maxSector": 6, "isRare": true, "sectorWeights": [0.0, 0.0, 1.0, 1.1, 1.6, 1.4] },
+      { "itemId": "ammo_762", "weight": 10, "minQty": 6, "maxQty": 12, "minSector": 3, "maxSector": 6, "isRare": true, "sectorWeights": [0.0, 0.0, 0.9, 1.0, 1.5, 1.3] },
+      { "itemId": "ammo_308", "weight": 5, "minQty": 4, "maxQty": 8, "minSector": 4, "maxSector": 6, "isRare": true, "sectorWeights": [0.0, 0.0, 0.0, 0.8, 1.5, 1.3] },
+      { "itemId": "melee_police_baton", "weight": 7, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "mod_tactical_light", "weight": 4, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": true, "sectorWeights": [1.1, 1.1, 1.0, 1.0, 1.1, 1.1] },
+      { "itemId": "mod_red_dot", "weight": 3.5, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": true, "sectorWeights": [1.1, 1.1, 1.0, 1.0, 1.1, 1.1] },
+      { "itemId": "mod_quick_mag", "weight": 3.5, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": true, "sectorWeights": [1.1, 1.1, 1.0, 1.0, 1.1, 1.1] },
+      { "itemId": "mod_extended_mag", "weight": 3, "minQty": 1, "maxQty": 1, "minSector": 2, "maxSector": 6, "isRare": true, "sectorWeights": [0.0, 1.0, 1.0, 1.0, 1.2, 1.1] },
+      { "itemId": "mod_muzzle_brake", "weight": 2.5, "minQty": 1, "maxQty": 1, "minSector": 2, "maxSector": 6, "isRare": true, "sectorWeights": [0.0, 1.0, 1.0, 1.0, 1.2, 1.1] },
+      { "itemId": "mod_vertical_grip", "weight": 2.5, "minQty": 1, "maxQty": 1, "minSector": 2, "maxSector": 6, "isRare": true, "sectorWeights": [0.0, 1.0, 1.0, 1.0, 1.2, 1.1] },
+      { "itemId": "mod_laser_sight", "weight": 2.5, "minQty": 1, "maxQty": 1, "minSector": 2, "maxSector": 6, "isRare": true, "sectorWeights": [0.0, 1.0, 1.0, 1.0, 1.2, 1.1] },
+      { "itemId": "mod_suppressor", "weight": 2, "minQty": 1, "maxQty": 1, "minSector": 3, "maxSector": 6, "isRare": true, "sectorWeights": [0.0, 0.0, 1.0, 1.1, 1.4, 1.3] },
+      { "itemId": "mod_tactical_stock", "weight": 2, "minQty": 1, "maxQty": 1, "minSector": 3, "maxSector": 6, "isRare": true, "sectorWeights": [0.0, 0.0, 1.0, 1.0, 1.3, 1.2] },
+      { "itemId": "mod_scope_3x", "weight": 2, "minQty": 1, "maxQty": 1, "minSector": 4, "maxSector": 6, "isRare": true, "sectorWeights": [0.0, 0.0, 0.0, 1.0, 1.4, 1.2] },
+      { "itemId": "mod_bipod", "weight": 2, "minQty": 1, "maxQty": 1, "minSector": 4, "maxSector": 6, "isRare": true, "sectorWeights": [0.0, 0.0, 0.0, 0.9, 1.4, 1.2] },
+      { "itemId": "mod_scope_6x", "weight": 1.5, "minQty": 1, "maxQty": 1, "minSector": 4, "maxSector": 6, "isRare": true, "sectorWeights": [0.0, 0.0, 0.0, 0.8, 1.5, 1.3] },
+      { "itemId": "gun_pistol_9mm", "weight": 3, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": true, "sectorWeights": [1.2, 1.1, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "gun_shotgun_12g", "weight": 2.2, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": true, "sectorWeights": [1.0, 1.1, 1.1, 1.0, 1.1, 1.0] },
+      { "itemId": "gun_smg_9mm", "weight": 2.2, "minQty": 1, "maxQty": 1, "minSector": 2, "maxSector": 6, "isRare": true, "sectorWeights": [0.0, 1.0, 1.1, 1.1, 1.2, 1.1] },
+      { "itemId": "gun_carbine_556", "weight": 1.4, "minQty": 1, "maxQty": 1, "minSector": 3, "maxSector": 6, "isRare": true, "sectorWeights": [0.0, 0.0, 0.9, 1.0, 1.5, 1.4] },
+      { "itemId": "gun_dmr_sks", "weight": 1.0, "minQty": 1, "maxQty": 1, "minSector": 4, "maxSector": 6, "isRare": true, "sectorWeights": [0.0, 0.0, 0.0, 0.9, 1.5, 1.4] },
+      { "itemId": "gun_sniper_308", "weight": 0.7, "minQty": 1, "maxQty": 1, "minSector": 4, "maxSector": 6, "isRare": true, "sectorWeights": [0.0, 0.0, 0.0, 0.8, 1.6, 1.5] }
+    ],
+    "outdoor_roadside": [
+      { "itemId": "loot_scrap_metal", "weight": 24, "minQty": 1, "maxQty": 3, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.3, 1.0, 1.0, 1.0] },
+      { "itemId": "loot_vehicle_parts", "weight": 16, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [0.9, 1.0, 1.7, 1.1, 1.1, 1.3] },
+      { "itemId": "loot_fuel_canister", "weight": 18, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [0.9, 1.0, 1.7, 1.1, 1.1, 1.4] },
+      { "itemId": "loot_water_bottle", "weight": 14, "minQty": 1, "maxQty": 2, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "loot_canned_food", "weight": 10, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "med_bandage", "weight": 8, "minQty": 1, "maxQty": 2, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "loot_med_kit", "weight": 3, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.2, 1.0, 1.0] },
+      { "itemId": "melee_crowbar", "weight": 4, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "melee_pipe_wrench", "weight": 3, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] }
+    ],
+    "outdoor_garden": [
+      { "itemId": "loot_canned_food", "weight": 22, "minQty": 1, "maxQty": 2, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "loot_water_bottle", "weight": 22, "minQty": 1, "maxQty": 2, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "loot_scrap_metal", "weight": 20, "minQty": 1, "maxQty": 3, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.3, 1.0, 1.0, 1.0] },
+      { "itemId": "med_bandage", "weight": 10, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "melee_fire_axe", "weight": 5, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.2, 1.0, 1.0, 1.0] },
+      { "itemId": "melee_combat_knife", "weight": 5, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "melee_baseball_bat", "weight": 4, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "melee_machete", "weight": 4, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.2, 1.0, 1.0, 1.0] },
+      { "itemId": "loot_vehicle_parts", "weight": 4, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [0.8, 0.9, 1.6, 1.0, 1.0, 1.1] },
+      { "itemId": "loot_fuel_canister", "weight": 4, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [0.8, 0.9, 1.6, 1.0, 1.0, 1.1] }
+    ],
+    "outdoor_forest": [
+      { "itemId": "loot_canned_food", "weight": 26, "minQty": 1, "maxQty": 2, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "loot_water_bottle", "weight": 26, "minQty": 1, "maxQty": 2, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "med_bandage", "weight": 18, "minQty": 1, "maxQty": 2, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "loot_med_kit", "weight": 8, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.2, 1.0, 1.0] },
+      { "itemId": "loot_scrap_metal", "weight": 8, "minQty": 1, "maxQty": 2, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "melee_machete", "weight": 6, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "melee_fire_axe", "weight": 5, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "melee_combat_knife", "weight": 3, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] }
+    ],
+    "outdoor_industrial": [
+      { "itemId": "loot_scrap_metal", "weight": 26, "minQty": 1, "maxQty": 3, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.4, 1.0, 1.0, 1.1] },
+      { "itemId": "loot_vehicle_parts", "weight": 17, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [0.9, 1.0, 1.8, 1.1, 1.1, 1.3] },
+      { "itemId": "loot_fuel_canister", "weight": 18, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [0.9, 1.0, 1.8, 1.1, 1.1, 1.4] },
+      { "itemId": "loot_electronics", "weight": 14, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [0.9, 1.2, 1.1, 1.2, 1.1, 1.5] },
+      { "itemId": "loot_med_supplies", "weight": 7, "minQty": 1, "maxQty": 2, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [0.8, 0.9, 1.4, 1.2, 1.0, 1.5] },
+      { "itemId": "melee_crowbar", "weight": 5, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.1, 1.0, 1.0, 1.0] },
+      { "itemId": "melee_pipe_wrench", "weight": 5, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.1, 1.0, 1.0, 1.0] },
+      { "itemId": "melee_sledgehammer", "weight": 4, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [0.8, 1.0, 1.2, 1.1, 1.1, 1.2] },
+      { "itemId": "med_bandage", "weight": 4, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] }
+    ],
+    "outdoor_park": [
+      { "itemId": "loot_water_bottle", "weight": 28, "minQty": 1, "maxQty": 2, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "loot_canned_food", "weight": 26, "minQty": 1, "maxQty": 2, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "med_bandage", "weight": 16, "minQty": 1, "maxQty": 2, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "loot_med_kit", "weight": 7, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.2, 1.0, 1.0] },
+      { "itemId": "loot_scrap_metal", "weight": 10, "minQty": 1, "maxQty": 2, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "loot_electronics", "weight": 4, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.2, 1.0, 1.0, 1.0, 1.1] },
+      { "itemId": "melee_combat_knife", "weight": 5, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+      { "itemId": "melee_baseball_bat", "weight": 4, "minQty": 1, "maxQty": 1, "minSector": 1, "maxSector": 6, "isRare": false, "sectorWeights": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] }
+    ]
+  }
+}

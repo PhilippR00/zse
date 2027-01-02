@@ -27,6 +27,7 @@
     <Compile Include="CoopDownedAndParticipantTests.cs" />
     <Compile Include="Sprint4BalancingSimulationTests.cs" />
     <Compile Include="WorldLootSpawnPlannerTests.cs" />
+    <Compile Include="LootSystemOverhaulTests.cs" />
     <Compile Include="Issue52SecureAmmoReloadTests.cs" />
     <Compile Include="CombatVfxAndHeadshotRulesTests.cs" />
     <Compile Include="LivingWorldAiAndExfilTests.cs" />

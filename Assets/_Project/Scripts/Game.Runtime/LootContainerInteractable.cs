@@ -1,3 +1,4 @@
+using System.Globalization;
 using UnityEngine;
 using ZSE.Core.Simulation;
 
@@ -33,6 +34,14 @@ namespace ZSE.Game.Runtime
         public int DynamicDropId { get; private set; }
         public int WorldLootSlotId { get; private set; }
         public bool IsRaiderLootBag { get; private set; }
+        public bool IsSearchableContainer { get; private set; }
+        public int ContainerSlotId { get; private set; }
+        public ZSE.Core.Simulation.LootContainerVisualKind VisualKind { get; private set; }
+        public string ContainerSubtitle { get; private set; } = string.Empty;
+        public LootContainerRuntimeState RuntimeState { get; private set; }
+        public bool IsFullyLooted => IsSearchableContainer
+            ? (RuntimeState != null && RuntimeState.IsFullyLooted)
+            : IsLooted;
 
         public void SetIsRaiderLootBag(bool value)
         {
@@ -228,7 +237,7 @@ namespace ZSE.Game.Runtime
 
         public bool TryLoot(RaidGameCoordinator coordinator)
         {
-            if (IsLooted || coordinator == null)
+            if (IsSearchableContainer || IsLooted || coordinator == null)
             {
                 return false;
             }
@@ -248,7 +257,7 @@ namespace ZSE.Game.Runtime
         /// </summary>
         public bool TryConsumeForRemoteClient(RaidGameCoordinator coordinator)
         {
-            if (IsLooted)
+            if (IsSearchableContainer || IsLooted)
             {
                 return false;
             }
@@ -285,12 +294,24 @@ namespace ZSE.Game.Runtime
 
         public void ResetForNewRaid()
         {
+            if (IsSearchableContainer && RuntimeState != null)
+            {
+                IsLooted = RuntimeState.IsFullyLooted;
+                ApplyVisualState();
+                return;
+            }
+
             IsLooted = false;
             ApplyVisualState();
         }
 
         public void ApplyClientReplicatedLootedState(bool looted)
         {
+            if (IsSearchableContainer)
+            {
+                return;
+            }
+
             if (IsLooted == looted)
             {
                 return;
@@ -298,6 +319,79 @@ namespace ZSE.Game.Runtime
 
             IsLooted = looted;
             ApplyVisualState();
+        }
+
+        public void ConfigureSeededContainer(PlannedContainerSpawn planned, Renderer highlightRenderer)
+        {
+            if (planned == null)
+            {
+                return;
+            }
+
+            ClearHighlightTintIfChanged(highlightRenderer);
+            IsSearchableContainer = true;
+            ContainerSlotId = planned.SlotId;
+            WorldLootSlotId = planned.SlotId;
+            DynamicDropId = 0;
+            VisualKind = planned.VisualKind;
+            _containerLabel = string.IsNullOrWhiteSpace(planned.DisplayLabel) ? "Container" : planned.DisplayLabel.Trim();
+            ContainerSubtitle = planned.SubtitleLabel ?? string.Empty;
+            RuntimeState = new LootContainerRuntimeState(planned);
+            _highlightRenderer = highlightRenderer;
+            DestroyOnLoot = false;
+            IsRaiderLootBag = false;
+            IsLooted = false;
+            ApplyVisualState();
+        }
+
+        public void ApplyReplicatedContainerState(bool isSearched, byte takenMask)
+        {
+            if (!IsSearchableContainer || RuntimeState == null)
+            {
+                return;
+            }
+
+            RuntimeState.ApplyReplicatedState(isSearched, takenMask);
+            IsLooted = IsFullyLooted;
+            ApplyVisualState();
+        }
+
+        public void SyncLootedFlagFromRuntimeState()
+        {
+            if (!IsSearchableContainer || RuntimeState == null)
+            {
+                return;
+            }
+
+            IsLooted = RuntimeState.IsFullyLooted;
+            ApplyVisualState();
+        }
+
+        public string FormatInteractionPrompt()
+        {
+            if (IsSearchableContainer && RuntimeState != null)
+            {
+                if (!RuntimeState.IsSearched)
+                {
+                    return "[E] Durchsuchen: " + _containerLabel;
+                }
+
+                int remaining = RuntimeState.RemainingItemCount;
+                if (remaining > 0)
+                {
+                    return string.Format(
+                        CultureInfo.InvariantCulture,
+                        "[E] Öffnen: {0} ({1})",
+                        _containerLabel,
+                        remaining);
+                }
+
+                return _containerLabel + " (Leer)";
+            }
+
+            return DestroyOnLoot
+                ? $"[E] Aufheben: {_containerLabel}"
+                : $"[E] Durchsuchen: {_containerLabel}";
         }
 
         public void ConfigureRuntimeDrop(
@@ -321,6 +415,10 @@ namespace ZSE.Game.Runtime
             DynamicDropId = dynamicDropId;
             WorldLootSlotId = 0;
             IsRaiderLootBag = false;
+            IsSearchableContainer = false;
+            ContainerSlotId = 0;
+            ContainerSubtitle = string.Empty;
+            RuntimeState = null;
 
             IsLooted = false;
             ApplyVisualState();
@@ -347,6 +445,10 @@ namespace ZSE.Game.Runtime
             DynamicDropId = 0;
             WorldLootSlotId = worldLootSlotId;
             IsRaiderLootBag = false;
+            IsSearchableContainer = false;
+            ContainerSlotId = 0;
+            ContainerSubtitle = string.Empty;
+            RuntimeState = null;
 
             IsLooted = false;
             ApplyVisualState();
@@ -374,7 +476,7 @@ namespace ZSE.Game.Runtime
             }
 
             _highlightRenderer.GetPropertyBlock(_propBlock);
-            _propBlock.SetColor("_BaseColor", IsLooted ? _lootedColor : _activeColor);
+            _propBlock.SetColor("_BaseColor", IsFullyLooted ? _lootedColor : _activeColor);
             _highlightRenderer.SetPropertyBlock(_propBlock);
         }
     }

@@ -7,6 +7,7 @@ using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using ZSE.Core.Simulation;
 using ZSE.Game.Runtime;
 
 namespace ZSE.Tests.PlayMode
@@ -315,19 +316,66 @@ namespace ZSE.Tests.PlayMode
             while (loadOp != null && !loadOp.isDone) yield return null;
             yield return null;
 
-            LootContainerInteractable[] crates = UnityEngine.Object.FindObjectsByType<LootContainerInteractable>(FindObjectsInactive.Include);
-            var ids = new HashSet<string>(StringComparer.Ordinal);
-            for (int i = 0; i < crates.Length; i++)
+            LargeMapWorldRuntime runtime = UnityEngine.Object.FindAnyObjectByType<LargeMapWorldRuntime>();
+            Assert.That(runtime, Is.Not.Null, $"{sceneName}: Missing LargeMapWorldRuntime.");
+            Assert.That(runtime.CandidateLootSlots.Count, Is.GreaterThanOrEqualTo(60),
+                $"{sceneName}: Expected >= 60 CandidateLootSlots.");
+
+            var candidateSpecs = new List<LootCandidateSlotSpec>(runtime.CandidateLootSlots.Count);
+            for (int i = 0; i < runtime.CandidateLootSlots.Count; i++)
             {
-                if (crates[i] != null && !string.IsNullOrWhiteSpace(crates[i].ItemId))
-                {
-                    ids.Add(crates[i].ItemId);
-                }
+                MapLootCandidateSlot s = runtime.CandidateLootSlots[i];
+                if (s.SlotId <= 0) continue;
+                candidateSpecs.Add(new LootCandidateSlotSpec(
+                    s.SlotId,
+                    s.BuildingId ?? string.Empty,
+                    (LootBuildingClass)s.BuildingClass,
+                    (LootRoomType)s.RoomType,
+                    new SimVector3(s.WorldPosition.x, s.WorldPosition.y, s.WorldPosition.z),
+                    s.YawDegrees,
+                    s.MaxFootprintWidth > 0f ? s.MaxFootprintWidth : 1.5f,
+                    s.MaxFootprintDepth > 0f ? s.MaxFootprintDepth : 1.0f,
+                    s.AllowedVisualKindsMask,
+                    s.IsOutdoorCurated,
+                    s.DisplayContextLabel ?? string.Empty,
+                    s.AllowPrivateSafe));
             }
 
-            string[] requiredIds =
+            LootSystemConfig lootCfg = runtime.LoadLootSystemConfig();
+            int sectorNum = lootCfg.ResolveSectorIndex(runtime.SectorId);
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            int antidoteSeeds = 0;
+            const int SeedCount = 250;
+
+            for (int s = 0; s < SeedCount; s++)
             {
-                // Existing survival, medical, economy & 9mm pools
+                int seed = 7000 + (s * 29);
+                bool hasAntidote = false;
+                List<PlannedContainerSpawn> planned = RaidLootContainerPlanner.PlanContainers(
+                    seed, runtime.SectorId, isNight: (s % 2) == 1, candidateSpecs, lootCfg);
+                for (int i = 0; i < planned.Count; i++)
+                {
+                    if (planned[i].Items == null) continue;
+                    for (int j = 0; j < planned[i].Items.Count; j++)
+                    {
+                        string id = planned[i].Items[j].ItemId;
+                        if (!string.IsNullOrWhiteSpace(id))
+                        {
+                            ids.Add(id);
+                            if (string.Equals(id, "med_antidote", StringComparison.Ordinal))
+                            {
+                                hasAntidote = true;
+                            }
+                        }
+                    }
+                }
+
+                if (hasAntidote) antidoteSeeds++;
+            }
+
+            // Sector-tier-gated survival, medical, economy, melee, firearms, ammo & mods
+            var requiredIds = new List<string>
+            {
                 "med_antidote",
                 "med_bandage",
                 "loot_med_kit",
@@ -338,24 +386,37 @@ namespace ZSE.Tests.PlayMode
                 "loot_water_bottle",
                 "loot_canned_food",
                 "ammo_9mm",
-                // New Sprint 4 weapons, calibers & attachments
                 "melee_combat_knife",
                 "melee_fire_axe",
-                "gun_smg_9mm",
                 "gun_shotgun_12g",
-                "gun_carbine_556",
                 "ammo_12g",
-                "ammo_556",
-                "mod_suppressor",
                 "mod_red_dot",
-                "mod_extended_mag",
-                "mod_tactical_light",
+                "mod_tactical_light"
             };
+            if (sectorNum >= 2)
+            {
+                requiredIds.Add("gun_smg_9mm");
+                requiredIds.Add("mod_extended_mag");
+            }
 
-            for (int i = 0; i < requiredIds.Length; i++)
+            for (int i = 0; i < requiredIds.Count; i++)
             {
                 Assert.That(ids.Contains(requiredIds[i]), Is.True,
-                    $"{sceneName}: Missing expected loot pool item '{requiredIds[i]}' across {crates.Length} crates.");
+                    $"{sceneName} (sector #{sectorNum}): Missing expected sector-allowed loot item '{requiredIds[i]}' across {SeedCount} seeds.");
+            }
+
+            Assert.That(antidoteSeeds, Is.LessThan(SeedCount),
+                $"{sceneName}: med_antidote must never be 100% guaranteed every raid ({antidoteSeeds}/{SeedCount}).");
+
+            // Foot-sector high-tier gating must strictly exclude late-game items in Map01/Map02.
+            string[] lockedInFootSectors = { "gun_sniper_308", "gun_dmr_sks", "mod_scope_6x", "ammo_308", "gun_carbine_556", "ammo_556", "mod_suppressor" };
+            if (sectorNum <= 2)
+            {
+                for (int i = 0; i < lockedInFootSectors.Length; i++)
+                {
+                    Assert.That(ids.Contains(lockedInFootSectors[i]), Is.False,
+                        $"{sceneName} (sector #{sectorNum}): Tier-gated item '{lockedInFootSectors[i]}' must not spawn here.");
+                }
             }
         }
     }

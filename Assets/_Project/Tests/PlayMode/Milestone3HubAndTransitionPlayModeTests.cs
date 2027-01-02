@@ -328,9 +328,12 @@ namespace ZSE.Tests.PlayMode
             Assert.That(coord.Atmosphere.TimeOfDay, Is.EqualTo(RaidTimeOfDayPreset.QuarantineNight), "Selected TimeOfDay must carry across scenes.");
             Assert.That(raidOverlay == null || raidOverlay.Root == null || raidOverlay.Root.Q("hub-screen") == null, Is.True, "Legacy Hub popup must be completely removed.");
 
-            // Verify prefab entities exist in Map01_Lindenstrasse
+            // Verify prefab entities exist in Map01_Lindenstrasse (dynamic CandidateLootSlots + runtime-spawned containers)
+            LargeMapWorldRuntime map01WorldRt = UnityEngine.Object.FindAnyObjectByType<LargeMapWorldRuntime>();
+            Assert.That(map01WorldRt, Is.Not.Null, "Map01_Lindenstrasse must contain LargeMapWorldRuntime.");
+            Assert.That(map01WorldRt.CandidateLootSlots.Count, Is.GreaterThanOrEqualTo(60), "Map01_Lindenstrasse must have >= 60 CandidateLootSlots.");
             Assert.That(UnityEngine.Object.FindObjectsByType<ZombieEnemyController>(FindObjectsInactive.Include).Length, Is.GreaterThanOrEqualTo(6));
-            Assert.That(UnityEngine.Object.FindObjectsByType<LootContainerInteractable>(FindObjectsInactive.Include).Length, Is.GreaterThanOrEqualTo(5));
+            Assert.That(map01WorldRt.ActiveSearchableContainerCount + UnityEngine.Object.FindObjectsByType<LootContainerInteractable>(FindObjectsInactive.Include).Length, Is.GreaterThanOrEqualTo(5));
             Assert.That(UnityEngine.Object.FindObjectsByType<ExtractionZoneBehaviour>(FindObjectsInactive.Include).Length, Is.GreaterThanOrEqualTo(2));
 
             // 4. Loot electronics & extract -> Summary screen + auto-save on disk!
@@ -446,20 +449,44 @@ namespace ZSE.Tests.PlayMode
             Assert.That(buildings.Length, Is.GreaterThanOrEqualTo(10), "Map02_Altstadt must contain at least all 10 walkable compiled POI buildings (Pipeline v4 includes walkable neighborhood archetypes).");
             Assert.That(UnityEngine.Object.FindObjectsByType<ExtractionZoneBehaviour>(FindObjectsInactive.Exclude).Length, Is.EqualTo(4));
 
-            // Verify ZERO loot-vs-prop overlap across all 10 Altstadt buildings
+            // Verify ZERO loot-vs-prop overlap across all 10 Altstadt buildings (CandidateLootSlots + any legacy InteriorLoot)
+            Assert.That(worldRt.CandidateLootSlots.Count, Is.GreaterThanOrEqualTo(60), "Map02_Altstadt must have >= 60 CandidateLootSlots.");
             foreach (BuildingEnemySpawnZone b in buildings)
             {
                 Transform propsRoot = b.transform.Find("InteriorProps");
-                Transform lootRoot = b.transform.Find("InteriorLoot");
-                if (propsRoot == null || lootRoot == null) continue;
+                if (propsRoot == null) continue;
                 Collider[] propCols = propsRoot.GetComponentsInChildren<Collider>(false);
-                foreach (LootContainerInteractable crate in lootRoot.GetComponentsInChildren<LootContainerInteractable>(false))
+
+                Transform lootRoot = b.transform.Find("InteriorLoot");
+                if (lootRoot != null)
                 {
-                    Bounds crateBounds = new Bounds(crate.transform.position, new Vector3(0.75f, 0.65f, 0.55f));
+                    foreach (LootContainerInteractable crate in lootRoot.GetComponentsInChildren<LootContainerInteractable>(false))
+                    {
+                        Bounds crateBounds = new Bounds(crate.transform.position, new Vector3(0.75f, 0.65f, 0.55f));
+                        foreach (Collider propCol in propCols)
+                        {
+                            Assert.That(crateBounds.Intersects(propCol.bounds), Is.False,
+                                $"Loot crate '{crate.name}' in '{b.name}' clips into interior prop '{propCol.name}'!");
+                        }
+                    }
+                }
+
+                string bId = b.name.StartsWith("Compiled_", StringComparison.Ordinal) ? b.name.Substring("Compiled_".Length) : b.name;
+                for (int ci = 0; ci < worldRt.CandidateLootSlots.Count; ci++)
+                {
+                    MapLootCandidateSlot cs = worldRt.CandidateLootSlots[ci];
+                    if (cs.IsOutdoorCurated) continue;
+                    if (!string.Equals(cs.BuildingId, bId, StringComparison.OrdinalIgnoreCase) &&
+                        !string.Equals(cs.BuildingId, b.name, StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+
+                    Bounds slotBounds = new Bounds(cs.WorldPosition + Vector3.up * 0.35f, new Vector3(0.45f, 0.55f, 0.40f));
                     foreach (Collider propCol in propCols)
                     {
-                        Assert.That(crateBounds.Intersects(propCol.bounds), Is.False,
-                            $"Loot crate '{crate.name}' in '{b.name}' clips into interior prop '{propCol.name}'!");
+                        Assert.That(slotBounds.Intersects(propCol.bounds), Is.False,
+                            $"CandidateLootSlot #{cs.SlotId} in '{b.name}' clips into interior prop '{propCol.name}'!");
                     }
                 }
             }

@@ -1,6 +1,6 @@
 """
-ZSE — Single-Owner Blender 5.0 Builder: 21 Realistic German/European Loot Container Props (Issue #188).
-Sole owner of all 21 Prop_Loot_*.fbx assets under Assets/_Project/Art/Models/Props/
+ZSE — Single-Owner Blender 5.0 Builder: 25 Realistic German/European Loot Container Props (Issue #188 + V2 Overhaul).
+Sole owner of all 25 Prop_Loot_*.fbx assets under Assets/_Project/Art/Models/Props/
 and their shared 2K PBR atlas under Assets/_Project/Art/Textures/Props/:
   - T_Prop_Loot_Atlas_Albedo.png   (2048x2048 sRGB)
   - T_Prop_Loot_Atlas_Normal.png   (2048x2048 Non-Color OpenGL Tangent-Space)
@@ -504,7 +504,7 @@ def _export_grounded(objs, filepath, mesh_name):
 
 
 # ---------------------------------------------------------------------------
-# 21 Authentic German/European Loot Container Builders
+# 25 Authentic German/European Loot Container Builders
 # ---------------------------------------------------------------------------
 
 def build_filing_cabinet(out_dir, tex_dir):
@@ -1075,6 +1075,432 @@ def build_radio_station(out_dir, tex_dir):
     _export_grounded(objs, os.path.join(out_dir, "Prop_Loot_RadioStation.fbx"), "Prop_Loot_RadioStation")
 
 
+def _make_lofted_tube(mat, name, rings, tile="MIL_OLIVE_DRAB", smooth=True, cap_ends=True):
+    """Builds a watertight closed lofted mesh from a list of equal-length 3D vertex rings."""
+    bm = bmesh.new()
+    n_seg = len(rings[0])
+    ring_verts = []
+    for ring in rings:
+        ring_verts.append([bm.verts.new(Vector(p)) for p in ring])
+    for i in range(len(ring_verts) - 1):
+        r0 = ring_verts[i]
+        r1 = ring_verts[i + 1]
+        for j in range(n_seg):
+            jn = (j + 1) % n_seg
+            bm.faces.new((r0[j], r1[j], r1[jn], r0[jn]))
+    if cap_ends and len(ring_verts) >= 2:
+        c0 = sum((v.co for v in ring_verts[0]), Vector((0.0, 0.0, 0.0))) / float(n_seg)
+        vc0 = bm.verts.new(c0)
+        for j in range(n_seg):
+            jn = (j + 1) % n_seg
+            bm.faces.new((vc0, ring_verts[0][jn], ring_verts[0][j]))
+        c1 = sum((v.co for v in ring_verts[-1]), Vector((0.0, 0.0, 0.0))) / float(n_seg)
+        vc1 = bm.verts.new(c1)
+        for j in range(n_seg):
+            jn = (j + 1) % n_seg
+            bm.faces.new((vc1, ring_verts[-1][j], ring_verts[-1][jn]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    _attach_mat(obj, mat, tile)
+    for p in obj.data.polygons:
+        p.use_smooth = smooth
+    return obj
+
+
+def _make_swept_strap(mat, name, path_pts, width=0.032, thickness=0.008, side_vec=(1.0, 0.0, 0.0), tile="RUBBER_DARK", smooth=False, closed=False):
+    """Sweeps a closed rectangular cross-section along a 3D polyline (watertight webbing strap/handle/ring)."""
+    pts = [Vector(p) for p in path_pts]
+    side = Vector(side_vec).normalized()
+    rings = []
+    n_pts = len(pts)
+    for i, p in enumerate(pts):
+        if closed:
+            t = (pts[(i + 1) % n_pts] - pts[(i - 1) % n_pts]).normalized()
+        elif i == 0:
+            t = (pts[1] - pts[0]).normalized()
+        elif i == n_pts - 1:
+            t = (pts[-1] - pts[-2]).normalized()
+        else:
+            t = (pts[i + 1] - pts[i - 1]).normalized()
+        s = (side - t * side.dot(t))
+        if s.length < 1e-4:
+            alt = Vector((0.0, 1.0, 0.0)) if abs(t.y) < 0.8 else Vector((0.0, 0.0, 1.0))
+            s = (alt - t * alt.dot(t))
+        s.normalize()
+        n = t.cross(s).normalized()
+        hw = width * 0.5
+        ht = thickness * 0.5
+        rings.append([
+            p - s * hw - n * ht,
+            p + s * hw - n * ht,
+            p + s * hw + n * ht,
+            p - s * hw + n * ht,
+        ])
+    bm = bmesh.new()
+    ring_verts = [[bm.verts.new(v) for v in r] for r in rings]
+    seg_count = n_pts if closed else n_pts - 1
+    for i in range(seg_count):
+        r0 = ring_verts[i]
+        r1 = ring_verts[(i + 1) % n_pts]
+        for j in range(4):
+            jn = (j + 1) % 4
+            bm.faces.new((r0[j], r1[j], r1[jn], r0[jn]))
+    if not closed:
+        bm.faces.new(tuple(reversed(ring_verts[0])))
+        bm.faces.new(tuple(ring_verts[-1]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    _attach_mat(obj, mat, tile)
+    for p in obj.data.polygons:
+        p.use_smooth = smooth
+    return obj
+
+
+def build_fridge(out_dir, tex_dir):
+    """Kühlschrank: German household Kühl-Gefrierkombination (~0.62 x 0.64 x 1.68 m)."""
+    m = _new_scene(tex_dir)
+    # Body centered slightly back (+Y) so front handles (-Y) & rear condenser (+Y) stay ~0.64 m total depth
+    body_cy = 0.032
+    body_d = 0.495
+    body_back = body_cy + body_d * 0.5    # +0.2795
+    objs = [
+        # Recessed dark plinth / base vent housing + front louver slats
+        mbox(m, "BaseHousing", (0.58, 0.44, 0.068), (0.0, 0.03, 0.048), tile="RUBBER_DARK", bevel=0.004),
+        mbox(m, "ToeVentFrame", (0.56, 0.018, 0.056), (0.0, -0.222, 0.048), tile="RUBBER_DARK", bevel=0.003),
+        # Main enameled insulated cabinet
+        mbox(m, "Cabinet", (0.616, body_d, 1.615), (0.0, body_cy, 0.8475), tile="MED_WHITE_ENAMEL", bevel=0.012, segs=2),
+        # Subtle top cap lip & dark brushed trim fascia strip above fridge door
+        mbox(m, "TopCap", (0.620, body_d + 0.014, 0.028), (0.0, body_cy - 0.005, 1.666), tile="MED_WHITE_ENAMEL", bevel=0.007, segs=1),
+        mbox(m, "TopTrim", (0.608, 0.016, 0.034), (0.0, -0.222, 1.628), tile="RUBBER_DARK", bevel=0.003),
+        mbox(m, "ControlDialTrim", (0.14, 0.010, 0.020), (0.17, -0.232, 1.628), tile="STAINLESS_BRUSHED", bevel=0.002),
+        # Recessed horizontal door split divider / shadow reveal
+        mbox(m, "MidDivider", (0.594, 0.032, 0.022), (0.0, -0.224, 0.620), tile="RUBBER_DARK", bevel=0.002),
+        # Rubber magnetic door gaskets (clearly visible dark frame edging between doors & carcass)
+        mbox(m, "GasketFreezer", (0.596, 0.024, 0.512), (0.0, -0.226, 0.352), tile="RUBBER_DARK", bevel=0.004),
+        mbox(m, "GasketFridge", (0.596, 0.024, 0.960), (0.0, -0.226, 1.116), tile="RUBBER_DARK", bevel=0.004),
+        # Separate freezer (bottom) and cooling (top) enameled doors with rounded European front bevel
+        mbox(m, "DoorFreezer", (0.610, 0.044, 0.518), (0.0, -0.252, 0.352), tile="MED_WHITE_ENAMEL", bevel=0.014, segs=2),
+        mbox(m, "DoorFridge", (0.610, 0.044, 0.968), (0.0, -0.252, 1.116), tile="MED_WHITE_ENAMEL", bevel=0.014, segs=2),
+        # Stainless bottom kick guard accent on freezer door & minimalist Liebherr/Bosch-style badge bar on upper door
+        mbox(m, "DoorKickAccent", (0.586, 0.008, 0.026), (0.0, -0.274, 0.115), tile="STAINLESS_BRUSHED", bevel=0.002),
+        mbox(m, "BrandPlaque", (0.145, 0.008, 0.020), (0.0, -0.275, 1.505), tile="STAINLESS_BRUSHED", bevel=0.002),
+        # Subtle worn scuff/wear protective edge strip on handle side
+        mbox(m, "WearStripUpper", (0.012, 0.010, 0.32), (-0.285, -0.270, 0.98), tile="STAINLESS_BRUSHED", bevel=0.002),
+        # Vertical brushed stainless bar handles (left side)
+        mbox(m, "HandleFridge", (0.024, 0.020, 0.44), (-0.248, -0.300, 1.00), tile="STAINLESS_BRUSHED", bevel=0.006, segs=2),
+        mbox(m, "HandleFreezer", (0.024, 0.020, 0.22), (-0.248, -0.300, 0.46), tile="STAINLESS_BRUSHED", bevel=0.006, segs=2),
+        # Rear lower compressor bay recess housing + tucked compressor drum (total depth strictly ~0.635 m!)
+        mbox(m, "CompBayBack", (0.54, 0.05, 0.28), (0.0, body_back - 0.018, 0.19), tile="RUBBER_DARK", bevel=0.004),
+        mcyl(m, "CompressorDrum", 0.068, 0.20, 16, (-0.11, body_back - 0.022, 0.17), (0.0, math.pi * 0.5, 0.0), tile="RUBBER_DARK"),
+        mcyl(m, "FilterDryer", 0.020, 0.12, 10, (0.14, body_back + 0.008, 0.20), tile="STAINLESS_BRUSHED"),
+        # Rear side frame rails for condenser coil grid
+        mbox(m, "CondenserRailL", (0.016, 0.018, 1.08), (-0.23, body_back + 0.014, 0.94), tile="RUBBER_DARK", bevel=0.003),
+        mbox(m, "CondenserRailR", (0.016, 0.018, 1.08), (0.23, body_back + 0.014, 0.94), tile="RUBBER_DARK", bevel=0.003),
+        # Rear upper heat-escape lip & protective grille frame
+        mbox(m, "CompGuardBar", (0.52, 0.014, 0.018), (0.0, body_back + 0.026, 0.28), tile="STAINLESS_BRUSHED", bevel=0.003),
+    ]
+    # 4 rubber leveling feet grounded at Z == 0.0
+    for sx in (-0.255, 0.255):
+        for sy in (-0.175, 0.230):
+            objs.append(mcyl(m, f"Foot_{sx:.2f}_{sy:.2f}", 0.028, 0.032, 12, (sx, sy, 0.016), tile="RUBBER_DARK"))
+    # Toe-kick horizontal cooling louvers
+    for lz in (0.032, 0.048, 0.064):
+        objs.append(mbox(m, f"ToeLouver_{lz:.3f}", (0.52, 0.012, 0.008), (0.0, -0.232, lz), tile="STAINLESS_BRUSHED", bevel=0.001))
+    # Handle standoffs cleanly connecting handle bars to door fronts
+    for hz in (0.83, 1.17):
+        objs.append(mbox(m, f"HPostU_{hz:.2f}", (0.022, 0.034, 0.022), (-0.248, -0.282, hz), tile="STAINLESS_BRUSHED", bevel=0.003))
+    for hz in (0.38, 0.54):
+        objs.append(mbox(m, f"HPostL_{hz:.2f}", (0.022, 0.034, 0.022), (-0.248, -0.282, hz), tile="STAINLESS_BRUSHED", bevel=0.003))
+    # Right-side door hinges (top, center split, bottom)
+    for hz in (0.125, 0.620, 1.608):
+        objs.append(mbox(m, f"HingeBracket_{hz:.3f}", (0.026, 0.044, 0.022), (0.295, -0.222, hz), tile="STAINLESS_BRUSHED", bevel=0.003))
+        objs.append(mcyl(m, f"HingePin_{hz:.3f}", 0.010, 0.034, 10, (0.300, -0.244, hz), tile="STAINLESS_BRUSHED"))
+    # Rear condenser horizontal radiator tubes + stainless bracket clamps
+    for i in range(11):
+        tz = 0.44 + i * 0.098
+        objs.append(mrod(m, f"CondTube_{i}", (-0.23, body_back + 0.016, tz), (0.23, body_back + 0.016, tz), 0.006, 8, tile="RUBBER_DARK"))
+    for i, tz in enumerate((0.52, 0.94, 1.36)):
+        for sx in (-0.228, 0.228):
+            objs.append(mbox(m, f"CondClamp_{i}_{sx:.2f}", (0.022, 0.020, 0.024), (sx, body_back + 0.014, tz), tile="STAINLESS_BRUSHED", bevel=0.002))
+    # subtle stainless shelf vent recess on top back edge
+    objs.append(mbox(m, "RearTopLip", (0.58, 0.022, 0.024), (0.0, body_back + 0.008, 1.662), tile="STAINLESS_BRUSHED", bevel=0.003))
+    _export_grounded(objs, os.path.join(out_dir, "Prop_Loot_Fridge.fbx"), "Prop_Loot_Fridge")
+
+
+def build_dresser(out_dir, tex_dir):
+    """Kommode: European living/bedroom 4-drawer chest (~0.95 x 0.46 x 0.86 m), 2 drawers slightly ajar."""
+    m = _new_scene(tex_dir)
+    objs = [
+        # Recessed plinth base + 4 solid floor blocks grounded cleanly at Z == 0.0
+        mbox(m, "Plinth", (0.87, 0.37, 0.072), (0.0, 0.025, 0.044), tile="WOOD_OAK_WARM", bevel=0.005),
+        mbox(m, "PlinthTrimF", (0.88, 0.022, 0.048), (0.0, -0.158, 0.036), tile="WOOD_OAK_WARM", bevel=0.004),
+        # Carcass panels (closed solid box + overhanging oak deck top)
+        mbox(m, "BodyCore", (0.90, 0.40, 0.744), (0.0, 0.018, 0.452), tile="WOOD_OAK_WARM", bevel=0.008),
+        mbox(m, "TopPlate", (0.95, 0.44, 0.036), (0.0, 0.005, 0.842), tile="WOOD_OAK_WARM", bevel=0.008, segs=2),
+        # Rear decorative frame strip / enclosed backing seam
+        mbox(m, "BackPanel", (0.86, 0.016, 0.71), (0.0, 0.214, 0.452), tile="WOOD_OAK_WARM", bevel=0.002),
+    ]
+    for sx in (-0.41, 0.41):
+        for sy in (-0.135, 0.175):
+            objs.append(mbox(m, f"Foot_{sx:.2f}_{sy:.2f}", (0.068, 0.068, 0.020), (sx, sy, 0.010), tile="WOOD_OAK_WARM", bevel=0.003))
+    # Side vertical decorative stiles flanking the drawer bay
+    for sx in (-0.436, 0.436):
+        objs.append(mbox(m, f"SideStile_{sx:.2f}", (0.032, 0.020, 0.744), (sx, -0.184, 0.452), tile="WOOD_OAK_WARM", bevel=0.004))
+
+    # 4 drawers: bottom closed, 2nd pulled 2.2 cm ajar, 3rd closed, top pulled 2.6 cm ajar
+    drawer_specs = [
+        (0.186, 0.170, 0.000),
+        (0.372, 0.170, -0.022),
+        (0.558, 0.170, 0.000),
+        (0.731, 0.146, -0.026),
+    ]
+    for i, (dz, dh, pull) in enumerate(drawer_specs):
+        # Horizontal oak rail divider under upper drawers so gaps feel recessed & crisp
+        if i > 0:
+            div_z = dz - dh * 0.5 - 0.007
+            objs.append(mbox(m, f"Rail_{i}", (0.84, 0.018, 0.010), (0.0, -0.184, div_z), tile="WOOD_OAK_WARM", bevel=0.002))
+        fy = -0.194 + pull
+        # Drawer side box rails for ajar drawers so zero gaps appear from side angles
+        if abs(pull) > 0.001:
+            box_d = 0.055
+            box_cy = fy + 0.010 + box_d * 0.5
+            objs.append(mbox(m, f"TrayL_{i}", (0.016, box_d, dh - 0.026), (-0.398, box_cy, dz), tile="WOOD_OAK_WARM", bevel=0.002))
+            objs.append(mbox(m, f"TrayR_{i}", (0.016, box_d, dh - 0.026), (0.398, box_cy, dz), tile="WOOD_OAK_WARM", bevel=0.002))
+            objs.append(mbox(m, f"TrayBot_{i}", (0.81, box_d, 0.014), (0.0, box_cy, dz - dh * 0.5 + 0.018), tile="WOOD_CREAM_SHAKER", bevel=0.002))
+        # Cream shaker drawer front + recessed beveled inner frame border
+        objs.append(mbox(m, f"DrawerFront_{i}", (0.834, 0.022, dh), (0.0, fy, dz), tile="WOOD_CREAM_SHAKER", bevel=0.006))
+        objs.append(mbox(m, f"DrawerTrim_{i}", (0.746, 0.008, dh - 0.048), (0.0, fy - 0.013, dz), tile="WOOD_CREAM_SHAKER", bevel=0.003))
+        # Top/bottom oak accent trim lip across shaker panel edge for rich two-tone readability
+        objs.append(mbox(m, f"DrawerLipT_{i}", (0.836, 0.010, 0.012), (0.0, fy - 0.008, dz + dh * 0.5 - 0.006), tile="WOOD_OAK_WARM", bevel=0.002))
+        # Dual metal bow handles (bar + two standoff posts)
+        for side_idx, hx in enumerate((-0.22, 0.22)):
+            objs.append(mbox(m, f"PullBar_{i}_{side_idx}", (0.142, 0.012, 0.014), (hx, fy - 0.036, dz + 0.006), tile="STEEL_OFFICE_GREY", bevel=0.003))
+            for px in (hx - 0.056, hx + 0.056):
+                objs.append(mbox(m, f"PullPost_{i}_{side_idx}_{px:.2f}", (0.014, 0.024, 0.012), (px, fy - 0.024, dz + 0.006), tile="STEEL_OFFICE_GREY", bevel=0.002))
+    _export_grounded(objs, os.path.join(out_dir, "Prop_Loot_Dresser.fbx"), "Prop_Loot_Dresser")
+
+
+def build_wood_shelf(out_dir, tex_dir):
+    """Holzregal: open German living/pantry wooden bookcase (~1.00 x 0.38 x 1.72 m) with integrated storage props."""
+    m = _new_scene(tex_dir)
+    objs = [
+        # Recessed plinth base & solid enclosed rear panel
+        mbox(m, "Plinth", (0.94, 0.33, 0.080), (0.0, 0.015, 0.040), tile="WOOD_OAK_WARM", bevel=0.004),
+        mbox(m, "BackPanel", (0.96, 0.020, 1.63), (0.0, 0.178, 0.895), tile="WOOD_OAK_WARM", bevel=0.003),
+        # Thick oak side cheeks
+        mbox(m, "SideL", (0.032, 0.372, 1.70), (-0.480, 0.0, 0.85), tile="WOOD_OAK_WARM", bevel=0.005),
+        mbox(m, "SideR", (0.032, 0.372, 1.70), (0.480, 0.0, 0.85), tile="WOOD_OAK_WARM", bevel=0.005),
+        # Top overhanging cornice plate (strictly 1.00 x 0.38 m, top at Z == 1.72)
+        mbox(m, "TopCap", (1.00, 0.380, 0.028), (0.0, 0.0, 1.706), tile="WOOD_OAK_WARM", bevel=0.006),
+    ]
+    # 5 horizontal shelves (bottom Z=0.093, then 0.41, 0.73, 1.05, 1.37)
+    shelf_zs = (0.093, 0.410, 0.730, 1.050, 1.370)
+    shelf_h = 0.026
+    for i, sz in enumerate(shelf_zs):
+        objs.append(mbox(m, f"Shelf_{i}", (0.930, 0.348, shelf_h), (0.0, -0.006, sz), tile="WOOD_OAK_WARM", bevel=0.004))
+
+    # Bay tops (exact surface Z coordinates for zero floating/sinking)
+    b0, b1, b2, b3, b4 = [sz + shelf_h * 0.5 for sz in shelf_zs]
+
+    # Integrated everyday props kept strictly within interior X [-0.45..+0.45], Y [-0.155..+0.155]
+    # Bay 0: folded/stacked kraft storage boxes + front shipping labels
+    objs.extend([
+        mbox(m, "B0_BoxL", (0.34, 0.28, 0.21), (-0.25, 0.00, b0 + 0.105), tile="CARDBOARD_KRAFT", bevel=0.006),
+        mbox(m, "B0_LblL", (0.12, 0.006, 0.070), (-0.25, -0.143, b0 + 0.120), tile="LABELS_PAPER_INDEX", bevel=0.001, face_fit="Y"),
+        mbox(m, "B0_BoxR", (0.32, 0.27, 0.16), (0.21, 0.01, b0 + 0.080), (0.0, 0.0, -0.08), tile="CARDBOARD_KRAFT", bevel=0.006),
+        mbox(m, "B0_LidR", (0.335, 0.285, 0.028), (0.21, 0.01, b0 + 0.172), (0.0, 0.0, -0.08), tile="WOOD_CREAM_SHAKER", bevel=0.004),
+        mbox(m, "B0_FlatCarton", (0.26, 0.24, 0.048), (0.19, 0.01, b0 + 0.210), (0.0, 0.0, 0.06), tile="CARDBOARD_KRAFT", bevel=0.004),
+    ])
+    # Bay 1: row of upright archive binders/books (with one tilted leaning) + labeled parcel
+    binder_specs = [
+        (-0.405, 0.056, 0.255, "WOOD_CREAM_SHAKER", 0.0),
+        (-0.342, 0.052, 0.245, "CARDBOARD_KRAFT", 0.0),
+        (-0.282, 0.058, 0.260, "WOOD_OAK_WARM", 0.0),
+        (-0.215, 0.048, 0.240, "WOOD_CREAM_SHAKER", 0.0),
+        (-0.130, 0.050, 0.242, "CARDBOARD_KRAFT", -0.22),
+    ]
+    for bi, (bx, bw, bh, btile, rot_y) in enumerate(binder_specs):
+        cz = b1 + bh * 0.5 + (0.006 if abs(rot_y) > 0.01 else 0.0)
+        objs.append(mbox(m, f"B1_Binder_{bi}", (bw, 0.24, bh), (bx, 0.02, cz), (0.0, rot_y, 0.0), tile=btile, bevel=0.004))
+        if bi in (0, 2, 3):
+            objs.append(mbox(m, f"B1_SpineLbl_{bi}", (bw * 0.68, 0.006, 0.064), (bx, -0.103, b1 + 0.175), tile="LABELS_PAPER_INDEX", bevel=0.001, face_fit="Y"))
+    objs.extend([
+        mbox(m, "B1_Parcel", (0.28, 0.26, 0.17), (0.26, 0.01, b1 + 0.085), (0.0, 0.0, 0.05), tile="CARDBOARD_KRAFT", bevel=0.006),
+        mbox(m, "B1_ParcelLbl", (0.11, 0.006, 0.065), (0.25, -0.123, b1 + 0.100), (0.0, 0.0, 0.05), tile="LABELS_PAPER_INDEX", bevel=0.001, face_fit="Y"),
+    ])
+    # Bay 2: stacked cream-lidded archive box + paper/index notebook stack
+    objs.extend([
+        mbox(m, "B2_BoxBot", (0.36, 0.27, 0.155), (-0.18, 0.01, b2 + 0.0775), tile="CARDBOARD_KRAFT", bevel=0.006),
+        mbox(m, "B2_BoxLid", (0.376, 0.286, 0.026), (-0.18, 0.01, b2 + 0.166), tile="WOOD_CREAM_SHAKER", bevel=0.004),
+        mbox(m, "B2_Lbl", (0.11, 0.006, 0.058), (-0.18, -0.128, b2 + 0.085), tile="LABELS_PAPER_INDEX", bevel=0.001, face_fit="Y"),
+        mbox(m, "B2_Paper1", (0.23, 0.29, 0.044), (0.23, 0.00, b2 + 0.022), (0.0, 0.0, -0.09), tile="LABELS_PAPER_INDEX", bevel=0.003, face_fit="Z"),
+        mbox(m, "B2_Paper2", (0.22, 0.27, 0.036), (0.24, 0.01, b2 + 0.062), (0.0, 0.0, 0.07), tile="WOOD_CREAM_SHAKER", bevel=0.003),
+        mbox(m, "B2_Paper3", (0.20, 0.25, 0.028), (0.23, 0.00, b2 + 0.094), (0.0, 0.0, -0.04), tile="LABELS_PAPER_INDEX", bevel=0.002, face_fit="Z"),
+    ])
+    # Bay 3: cream storage basket/box left + books right
+    objs.extend([
+        mbox(m, "B3_Crate", (0.30, 0.26, 0.175), (-0.26, 0.01, b3 + 0.0875), tile="WOOD_CREAM_SHAKER", bevel=0.010),
+        mbox(m, "B3_CrateLbl", (0.11, 0.006, 0.052), (-0.26, -0.123, b3 + 0.100), tile="LABELS_PAPER_INDEX", bevel=0.001, face_fit="Y"),
+        mbox(m, "B3_Folder", (0.22, 0.25, 0.032), (0.02, 0.02, b3 + 0.016), (0.0, 0.0, 0.10), tile="LABELS_PAPER_INDEX", bevel=0.002, face_fit="Z"),
+    ])
+    for bi, (bx, bw, bh, btile) in enumerate([
+        (0.24, 0.048, 0.235, "CARDBOARD_KRAFT"),
+        (0.295, 0.054, 0.250, "WOOD_CREAM_SHAKER"),
+        (0.354, 0.046, 0.225, "WOOD_OAK_WARM"),
+        (0.408, 0.052, 0.242, "CARDBOARD_KRAFT"),
+    ]):
+        objs.append(mbox(m, f"B3_Book_{bi}", (bw, 0.23, bh), (bx, 0.02, b3 + bh * 0.5), tile=btile, bevel=0.004))
+    # Bay 4: upper pantry/archive cartons + flat books
+    objs.extend([
+        mbox(m, "B4_BankerBox", (0.35, 0.27, 0.215), (-0.23, 0.01, b4 + 0.1075), tile="CARDBOARD_KRAFT", bevel=0.007),
+        mbox(m, "B4_BankerLbl", (0.12, 0.006, 0.068), (-0.23, -0.128, b4 + 0.120), tile="LABELS_PAPER_INDEX", bevel=0.001, face_fit="Y"),
+        mbox(m, "B4_SmallCream", (0.22, 0.23, 0.145), (0.10, 0.02, b4 + 0.0725), (0.0, 0.0, -0.06), tile="WOOD_CREAM_SHAKER", bevel=0.007),
+        mbox(m, "B4_LieBook1", (0.19, 0.25, 0.042), (0.34, 0.01, b4 + 0.021), (0.0, 0.0, 0.06), tile="CARDBOARD_KRAFT", bevel=0.004),
+        mbox(m, "B4_LieBook2", (0.17, 0.22, 0.036), (0.33, 0.01, b4 + 0.060), (0.0, 0.0, -0.08), tile="LABELS_PAPER_INDEX", bevel=0.003, face_fit="Z"),
+    ])
+    _export_grounded(objs, os.path.join(out_dir, "Prop_Loot_WoodShelf.fbx"), "Prop_Loot_WoodShelf")
+
+
+def build_duffel_bag(out_dir, tex_dir):
+    """Reise-/Sporttasche: half-open olive survival duffel bag (~0.68 x 0.34 x 0.32 m) with soft creases & arched straps."""
+    m = _new_scene(tex_dir)
+
+    def duffel_ring(x_pos, ry, rz, center_z, slouch=0.0, pinch=1.0, top_dip=0.0, n_seg=24, x_norm=0.0):
+        pts = []
+        for j in range(n_seg):
+            ang = 2.0 * math.pi * (j / float(n_seg))
+            cy = math.cos(ang)
+            cz = math.sin(ang)
+            # Rounded trapezoidal / soft-bottom barrel profile
+            sy = math.copysign(abs(cy) ** 0.78, cy) * ry
+            sz = math.copysign(abs(cz) ** 0.80, cz) * rz
+            # Flatten bottom slightly so the bag rests naturally on the floor
+            if cz < -0.35:
+                sz = -rz * (0.86 + 0.14 * max(0.0, 1.0 - abs(cy)))
+                sy *= 1.05
+            # Slight inward slouch taper near the top shoulder
+            if cz > 0.0:
+                sy *= (1.0 - 0.12 * (cz ** 1.4)) * pinch
+            # Subtle fabric crease ripples along length + central sag
+            ripple = 0.006 * math.sin(x_norm * 3.14159 * 2.5 + ang * 2.0) + 0.004 * math.sin(ang * 5.0 + x_norm * 4.0)
+            y_out = sy * (1.0 + ripple * 2.2)
+            z_out = center_z + sz + slouch * max(0.0, cz) + ripple
+            # Soft zipper gully / slightly parted seam along the top ridge
+            if cz > 0.84:
+                gully = (cz - 0.84) / 0.16
+                z_out -= top_dip * gully * (1.0 - 0.3 * abs(x_norm))
+            pts.append((x_pos, y_out, max(0.010, z_out)))
+        return pts
+
+    # Main soft duffel body lofted from X = -0.245 to +0.245
+    body_rings = []
+    n_x = 17
+    for i in range(n_x):
+        t = i / float(n_x - 1)
+        x_norm = t * 2.0 - 1.0
+        x_pos = x_norm * 0.245
+        # Soft pillowed taper toward end seams + slight sagging center
+        end_taper = 1.0 - 0.11 * (abs(x_norm) ** 3.2)
+        sag = -0.022 * math.cos(x_norm * math.pi * 0.5) ** 1.6
+        pinch = 1.0 - 0.07 * math.cos(x_norm * math.pi * 0.5) ** 1.8
+        ry = 0.150 * end_taper
+        rz = 0.124 * end_taper
+        top_dip = 0.016 * max(0.0, 1.0 - abs(x_norm) * 1.1)
+        body_rings.append(duffel_ring(x_pos, ry, rz, 0.130, slouch=sag, pinch=pinch, top_dip=top_dip, n_seg=24, x_norm=x_norm))
+
+    objs = [_make_lofted_tube(m, "DuffelBody", body_rings, tile="MIL_OLIVE_DRAB", smooth=True, cap_ends=True)]
+
+    # Two rounded/beveled side end-pockets (extending smoothly to X = ±0.34)
+    for side in (-1.0, 1.0):
+        tag = "L" if side < 0 else "R"
+        x_inner = side * 0.236
+        x_outer = side * 0.336
+        pkt_rings = []
+        for s_t, r_mul in ((0.0, 0.90), (0.30, 0.96), (0.72, 0.92), (0.92, 0.78), (1.0, 0.58)):
+            xp = x_inner + (x_outer - x_inner) * s_t
+            pkt_rings.append(duffel_ring(xp, 0.126 * r_mul, 0.104 * r_mul, 0.116, slouch=-0.008 * s_t, pinch=0.98, top_dip=0.0, n_seg=20, x_norm=side * (0.8 + 0.2 * s_t)))
+        if side < 0:
+            pkt_rings.reverse()
+        objs.append(_make_lofted_tube(m, f"EndPocket_{tag}", pkt_rings, tile="MIL_OLIVE_DRAB", smooth=True, cap_ends=True))
+        # Dark seam piping ring joining end pocket to body
+        pipe_pts = duffel_ring(side * 0.240, 0.136, 0.114, 0.120, slouch=-0.004, pinch=0.96, top_dip=0.0, n_seg=24, x_norm=side * 0.95)
+        objs.append(_make_swept_strap(m, f"EndPiping_{tag}", pipe_pts, width=0.014, thickness=0.012, side_vec=(1.0, 0.0, 0.0), tile="RUBBER_DARK", smooth=True, closed=True))
+
+        # Side shoulder-strap webbing tab + stainless D-ring loop tucked snugly on upper end pocket
+        objs.append(mbox(m, f"DRingTab_{tag}", (0.044, 0.042, 0.020), (side * 0.298, 0.0, 0.194), (0.0, side * 0.48, 0.0), tile="RUBBER_DARK", bevel=0.005))
+        dring_pts = []
+        for k in range(12):
+            ang = 2.0 * math.pi * (k / 12.0)
+            dy = math.cos(ang) * 0.020
+            dz = math.sin(ang) * 0.016
+            dring_pts.append((side * 0.314 + side * 0.008 * (1.0 + math.sin(ang)) * 0.3, dy, 0.208 + dz * 0.55))
+        objs.append(_make_swept_strap(m, f"DRing_{tag}", dring_pts, width=0.006, thickness=0.006, side_vec=(1.0, 0.0, 0.0), tile="STAINLESS_BRUSHED", smooth=True, closed=True))
+
+    # Recessed top zipper track & slightly parted lips for unmistakable half-open duffel look
+    objs.extend([
+        mbox(m, "ZipRecess", (0.42, 0.036, 0.018), (0.0, 0.0, 0.222), tile="RUBBER_DARK", bevel=0.004),
+        mbox(m, "ZipLipF", (0.41, 0.014, 0.018), (0.0, -0.020, 0.233), (-0.18, 0.0, 0.0), tile="RUBBER_DARK", bevel=0.004),
+        mbox(m, "ZipLipB", (0.41, 0.014, 0.018), (0.0, 0.020, 0.233), (0.18, 0.0, 0.0), tile="RUBBER_DARK", bevel=0.004),
+        # Dual brushed stainless zipper pulls slightly parted open in center
+        mbox(m, "ZipPullL", (0.026, 0.016, 0.012), (-0.075, -0.004, 0.241), (0.0, -0.15, 0.12), tile="STAINLESS_BRUSHED", bevel=0.002),
+        mbox(m, "ZipPullR", (0.026, 0.016, 0.012), (0.092, 0.004, 0.241), (0.0, 0.15, -0.14), tile="STAINLESS_BRUSHED", bevel=0.002),
+        # Front zippered slip pocket (-Y face), cleanly framed between the two wrap-around straps
+        mbox(m, "FrontPocket", (0.182, 0.026, 0.120), (0.0, -0.152, 0.120), (0.08, 0.0, 0.0), tile="MIL_OLIVE_DRAB", bevel=0.010, segs=2),
+        mbox(m, "FrontZip", (0.156, 0.010, 0.012), (0.0, -0.166, 0.160), (0.08, 0.0, 0.0), tile="RUBBER_DARK", bevel=0.002),
+        mbox(m, "FrontZipTab", (0.017, 0.012, 0.022), (-0.036, -0.172, 0.154), (0.12, 0.0, 0.0), tile="STAINLESS_BRUSHED", bevel=0.002),
+    ])
+
+    # Wrap-around reinforcement webbing straps snug around duffel belly at X = ±0.132,
+    # reaching continuously up to the carry handle anchor points (zero floating strap ends!).
+    for side in (-1.0, 1.0):
+        tag = "L" if side < 0 else "R"
+        xp = side * 0.132
+        wrap_pts = []
+        for k in range(25):
+            ang = math.radians(-224.0 + 268.0 * (k / 24.0))
+            cy = math.cos(ang)
+            cz = math.sin(ang)
+            ry, rz = 0.152, 0.126
+            sy = math.copysign(abs(cy) ** 0.78, cy) * ry
+            sz = math.copysign(abs(cz) ** 0.80, cz) * rz
+            if cz < -0.35:
+                sz = -rz * (0.86 + 0.14 * max(0.0, 1.0 - abs(cy)))
+                sy *= 1.05
+            if cz > 0.0:
+                sy *= 0.90
+            wrap_pts.append((xp, sy * 1.03, max(0.008, 0.130 + sz - 0.010 * max(0.0, cz))))
+        objs.append(_make_swept_strap(m, f"WrapStrap_{tag}", wrap_pts, width=0.030, thickness=0.007, side_vec=(1.0, 0.0, 0.0), tile="RUBBER_DARK", smooth=True))
+
+    # Two arched carry handles anchored precisely at X = ±0.132, joining tightly inside HandleWrap
+    for y_sign, tag in ((-1.0, "F"), (1.0, "B")):
+        arch_pts = []
+        for k in range(15):
+            u = k / 14.0
+            ax = -0.132 + 0.264 * u
+            s = math.sin(u * math.pi)
+            ay = y_sign * (0.104 - 0.086 * (s ** 1.15))
+            az = 0.194 + 0.112 * (s ** 0.80)
+            arch_pts.append((ax, ay, az))
+        objs.append(_make_swept_strap(m, f"CarryStrap_{tag}", arch_pts, width=0.026, thickness=0.008, side_vec=(0.0, 1.0, 0.0), tile="RUBBER_DARK", smooth=True))
+    # Snug padded wrap grip tightly encircling both handle straps at the apex
+    objs.append(mbox(m, "HandleWrap", (0.092, 0.062, 0.028), (0.0, 0.0, 0.304), tile="MIL_OLIVE_DRAB", bevel=0.011, segs=2))
+
+    # 4 low rubber base skids touching Z == 0.0 cleanly (wide stable resting stance)
+    for sx in (-0.16, 0.16):
+        for sy in (-0.095, 0.095):
+            objs.append(mbox(m, f"BasePad_{sx:.2f}_{sy:.2f}", (0.095, 0.038, 0.014), (sx, sy, 0.007), tile="RUBBER_DARK", bevel=0.004))
+
+    _export_grounded(objs, os.path.join(out_dir, "Prop_Loot_DuffelBag.fbx"), "Prop_Loot_DuffelBag")
+
+
 ASSET_BUILDERS = {
     "Prop_Loot_FilingCabinet": build_filing_cabinet,
     "Prop_Loot_MedCabinet": build_med_cabinet,
@@ -1097,17 +1523,29 @@ ASSET_BUILDERS = {
     "Prop_Loot_ComputerDesk": build_computer_desk,
     "Prop_Loot_ControlConsole": build_control_console,
     "Prop_Loot_RadioStation": build_radio_station,
+    "Prop_Loot_Fridge": build_fridge,
+    "Prop_Loot_Dresser": build_dresser,
+    "Prop_Loot_WoodShelf": build_wood_shelf,
+    "Prop_Loot_DuffelBag": build_duffel_bag,
 }
 
 
-def render_loot_lookdev(model_dir, tex_dir, out_path):
-    """Renders all 21 loot container FBXs in a crisp Cycles CPU studio contact sheet."""
+def render_loot_lookdev(model_dir, tex_dir, out_path, target_keys=None):
+    """Renders selected (or all 25) loot container FBXs in a crisp Cycles CPU studio contact sheet."""
+    keys = list(target_keys) if target_keys else list(ASSET_BUILDERS.keys())
+    small_batch = len(keys) <= 4
     items = [
-        {"fbx": os.path.join(model_dir, f"{k}.fbx"), "label": k.removeprefix("Prop_Loot_"), "yaw_deg": 32, "pitch_deg": 22, "dist_mul": 3.05}
-        for k in ASSET_BUILDERS
+        {
+            "fbx": os.path.join(model_dir, f"{k}.fbx"),
+            "label": k.removeprefix("Prop_Loot_"),
+            "yaw_deg": 32,
+            "pitch_deg": 20 if small_batch else 22,
+            "dist_mul": 2.75 if small_batch else 3.05,
+        }
+        for k in keys
     ]
-    cols = 5
-    cell_w, cell_h = 440, 340
+    cols = 2 if small_batch else 5
+    cell_w, cell_h = (640, 480) if small_batch else (440, 340)
     rows = (len(items) + cols - 1) // cols
     sheet_w, sheet_h = cols * cell_w, rows * cell_h
     sheet = np.full((sheet_h, sheet_w, 4), 0.14, dtype=np.float32)
@@ -1136,7 +1574,7 @@ def render_loot_lookdev(model_dir, tex_dir, out_path):
         scene = bpy.context.scene
         scene.render.engine = "CYCLES"
         scene.cycles.device = "CPU"
-        scene.cycles.samples = 16
+        scene.cycles.samples = 24 if small_batch else 16
         scene.cycles.use_denoising = True
         scene.render.resolution_x = cell_w
         scene.render.resolution_y = cell_h
@@ -1149,8 +1587,8 @@ def render_loot_lookdev(model_dir, tex_dir, out_path):
         world.use_nodes = True
         bg = world.node_tree.nodes.get("Background")
         if bg:
-            bg.inputs["Color"].default_value = (0.24, 0.25, 0.27, 1.0)
-            bg.inputs["Strength"].default_value = 0.78
+            bg.inputs["Color"].default_value = (0.22, 0.23, 0.25, 1.0)
+            bg.inputs["Strength"].default_value = 0.62 if small_batch else 0.78
         scene.world = world
 
         bm = bmesh.new()
@@ -1165,15 +1603,15 @@ def render_loot_lookdev(model_dir, tex_dir, out_path):
         fmat.use_nodes = True
         fbsdf = fmat.node_tree.nodes.get("Principled BSDF")
         if fbsdf:
-            fbsdf.inputs["Base Color"].default_value = (0.26, 0.27, 0.29, 1.0)
+            fbsdf.inputs["Base Color"].default_value = (0.22, 0.23, 0.25, 1.0)
             fbsdf.inputs["Roughness"].default_value = 0.80
         floor.data.materials.append(fmat)
 
         e_scale = (radius * 2.5) ** 2
         for lname, loff, emul, smul, col in [
-            ("Key", (-2.0, -2.2, 2.3), 55.0, 2.0, (1.0, 0.94, 0.86)),
-            ("Fill", (2.3, -1.6, 1.3), 26.0, 2.8, (0.76, 0.86, 1.0)),
-            ("Rim", (0.6, 2.4, 2.1), 42.0, 1.6, (0.90, 0.93, 1.0)),
+            ("Key", (-2.0, -2.2, 2.3), 42.0 if small_batch else 55.0, 2.0, (1.0, 0.94, 0.86)),
+            ("Fill", (2.3, -1.6, 1.3), 22.0 if small_batch else 26.0, 2.8, (0.76, 0.86, 1.0)),
+            ("Rim", (0.6, 2.4, 2.1), 32.0 if small_batch else 42.0, 1.6, (0.90, 0.93, 1.0)),
         ]:
             ld = bpy.data.lights.new(lname, type="AREA")
             ld.energy = emul * e_scale
@@ -1192,8 +1630,28 @@ def render_loot_lookdev(model_dir, tex_dir, out_path):
         scene.collection.objects.link(cam_o)
         scene.camera = cam_o
         dir_v = Vector((math.sin(yaw) * math.cos(pitch), -math.cos(yaw) * math.cos(pitch), math.sin(pitch)))
-        cam_o.location = center + dir_v * (radius * item["dist_mul"])
-        cam_o.rotation_euler = (center - cam_o.location).to_track_quat("-Z", "Y").to_euler()
+        # Exact projected bounding-box fit so tall & wide containers never crop in 4:3 cells
+        cam_rot = (-dir_v).to_track_quat("-Z", "Y")
+        cam_right = cam_rot @ Vector((1.0, 0.0, 0.0))
+        cam_up = cam_rot @ Vector((0.0, 1.0, 0.0))
+        cam_fwd = cam_rot @ Vector((0.0, 0.0, -1.0))
+        aspect = float(cell_w) / float(cell_h)
+        vfov_half = math.atan((cam_d.sensor_width / aspect * 0.5) / cam_d.lens)
+        hfov_half = math.atan((cam_d.sensor_width * 0.5) / cam_d.lens)
+        if small_batch:
+            fit_dist = 0.0
+            for cx_b in (mn.x, mx.x):
+                for cy_b in (mn.y, mx.y):
+                    for cz_b in (mn.z, mx.z):
+                        dv = Vector((cx_b, cy_b, cz_b)) - center
+                        depth_c = dv.dot(cam_fwd)
+                        need_h = abs(dv.dot(cam_right)) / max(1e-4, math.tan(hfov_half) * 0.80) - depth_c
+                        need_v = abs(dv.dot(cam_up)) / max(1e-4, math.tan(vfov_half) * 0.78) - depth_c
+                        fit_dist = max(fit_dist, need_h, need_v)
+            cam_o.location = center + dir_v * max(radius * 2.2, fit_dist)
+        else:
+            cam_o.location = center + dir_v * (radius * item["dist_mul"])
+        cam_o.rotation_euler = cam_rot.to_euler()
 
         scene.render.filepath = tmp_cell
         bpy.ops.render.render(write_still=True)
@@ -1230,6 +1688,7 @@ def main():
     parser.add_argument("--all", action="store_true")
     parser.add_argument("--skip-bake", action="store_true")
     parser.add_argument("--lookdev", action="store_true")
+    parser.add_argument("--lookdev-out", default="")
     parser.add_argument("--only", nargs="*", default=[])
     parser.add_argument("--out-models", default=DEFAULT_MODEL_OUT)
     parser.add_argument("--out-textures", default=DEFAULT_TEX_OUT)
@@ -1251,8 +1710,8 @@ def main():
     print(f"[LOOT CONTAINERS] Exported {len(targets)} FBXs -> {args.out_models}")
 
     if args.lookdev:
-        lookdev_path = os.path.join(REPO_ROOT, "Temp", "LootProps_LookDev_Sheet.png")
-        render_loot_lookdev(args.out_models, args.out_textures, lookdev_path)
+        lookdev_path = args.lookdev_out if args.lookdev_out else os.path.join(REPO_ROOT, "Temp", "LootProps_LookDev_Sheet.png")
+        render_loot_lookdev(args.out_models, args.out_textures, lookdev_path, target_keys=targets if args.only else None)
 
 
 if __name__ == "__main__":

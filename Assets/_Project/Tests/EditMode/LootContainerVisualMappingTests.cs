@@ -58,11 +58,43 @@ namespace ZSE.Tests.EditMode
         }
 
         [Test]
+        public void VisualKindEnum_IsOwnedByCoreSimulationWith25Values()
+        {
+            Assert.IsNull(
+                Type.GetType("ZSE.Game.Runtime.LootContainerVisualKind, ZSE.Game.Runtime"),
+                "Duplicate LootContainerVisualKind enum must be removed from ZSE.Game.Runtime.");
+
+            Type coreEnum = Type.GetType("ZSE.Core.Simulation.LootContainerVisualKind, ZSE.Core.Simulation");
+            Assert.NotNull(coreEnum, "ZSE.Core.Simulation.LootContainerVisualKind must exist.");
+            Assert.IsTrue(coreEnum.IsEnum, "LootContainerVisualKind must be an enum.");
+
+            Array values = Enum.GetValues(coreEnum);
+            Assert.AreEqual(25, values.Length, "Expected exactly 25 LootContainerVisualKind enum values (0..24).");
+
+            Assert.AreEqual(21, Convert.ToInt32(Enum.Parse(coreEnum, "Fridge")));
+            Assert.AreEqual(22, Convert.ToInt32(Enum.Parse(coreEnum, "Dresser")));
+            Assert.AreEqual(23, Convert.ToInt32(Enum.Parse(coreEnum, "WoodShelf")));
+            Assert.AreEqual(24, Convert.ToInt32(Enum.Parse(coreEnum, "DuffelBag")));
+        }
+
+        [Test]
         public void AllDeclaredSpecs_HaveValidGroundedFbxAssetsWithinPolyBudget()
         {
             Type resolver = GetResolverType();
+            Type coreEnum = Type.GetType("ZSE.Core.Simulation.LootContainerVisualKind, ZSE.Core.Simulation");
+            Type configType = Type.GetType("ZSE.Core.Simulation.LootSystemConfig, ZSE.Core.Simulation");
+            Assert.NotNull(coreEnum, "Missing ZSE.Core.Simulation.LootContainerVisualKind.");
+            Assert.NotNull(configType, "Missing ZSE.Core.Simulation.LootSystemConfig.");
+
             PropertyInfo allSpecsProp = resolver.GetProperty("AllSpecs", BindingFlags.Public | BindingFlags.Static);
             Assert.NotNull(allSpecsProp, "Missing public static AllSpecs.");
+
+            MethodInfo getSizeClassMethod = configType.GetMethod("GetSizeClass", BindingFlags.Public | BindingFlags.Static);
+            MethodInfo getFootprintMethod = configType.GetMethod("GetFootprintMeters", BindingFlags.Public | BindingFlags.Static);
+            MethodInfo getSpecByIndexMethod = resolver.GetMethod("GetSpecByIndex", BindingFlags.Public | BindingFlags.Static);
+            Assert.NotNull(getSizeClassMethod, "Missing LootSystemConfig.GetSizeClass.");
+            Assert.NotNull(getFootprintMethod, "Missing LootSystemConfig.GetFootprintMeters.");
+            Assert.NotNull(getSpecByIndexMethod, "Missing LootContainerVisualResolver.GetSpecByIndex.");
 
             var specs = (IEnumerable)allSpecsProp.GetValue(null);
             int count = 0;
@@ -70,10 +102,39 @@ namespace ZSE.Tests.EditMode
 
             foreach (object spec in specs)
             {
-                string assetPath = (string)spec.GetType().GetProperty("AssetPath").GetValue(spec);
+                Type specType = spec.GetType();
+                object kindValue = specType.GetProperty("Kind").GetValue(spec);
+                Assert.AreEqual(coreEnum, kindValue.GetType(), "Spec.Kind must use ZSE.Core.Simulation.LootContainerVisualKind.");
+                Assert.AreEqual(count, Convert.ToInt32(kindValue), "AllSpecs order must match enum indices 0..24.");
+
+                string assetPath = (string)specType.GetProperty("AssetPath").GetValue(spec);
+                string resourcesPrefabPath = (string)specType.GetProperty("ResourcesPrefabPath").GetValue(spec);
+                string prefabAssetPath = (string)specType.GetProperty("PrefabAssetPath").GetValue(spec);
+                object sizeClass = specType.GetProperty("SizeClass").GetValue(spec);
+                float footprintW = (float)specType.GetProperty("FootprintWidthMeters").GetValue(spec);
+                float footprintD = (float)specType.GetProperty("FootprintDepthMeters").GetValue(spec);
+
                 Assert.IsTrue(seenPaths.Add(assetPath), $"Duplicate asset path in AllSpecs: {assetPath}");
                 Assert.IsTrue(assetPath.StartsWith(ModelsFolder + "/Prop_Loot_", StringComparison.Ordinal), $"Unexpected path: {assetPath}");
                 Assert.IsTrue(File.Exists(assetPath), $"Missing FBX on disk: {assetPath}");
+
+                string baseName = Path.GetFileNameWithoutExtension(assetPath);
+                Assert.AreEqual("Props/Loot/" + baseName, resourcesPrefabPath, $"Unexpected ResourcesPrefabPath for {baseName}");
+                Assert.AreEqual("Assets/_Project/Resources/Props/Loot/" + baseName + ".prefab", prefabAssetPath, $"Unexpected PrefabAssetPath for {baseName}");
+
+                object expectedSizeClass = getSizeClassMethod.Invoke(null, new[] { kindValue });
+                Assert.AreEqual(expectedSizeClass, sizeClass, $"SizeClass mismatch for {kindValue}");
+
+                object footprintTuple = getFootprintMethod.Invoke(null, new[] { kindValue });
+                float expectedW = (float)footprintTuple.GetType().GetField("Item1").GetValue(footprintTuple);
+                float expectedD = (float)footprintTuple.GetType().GetField("Item2").GetValue(footprintTuple);
+                Assert.Greater(footprintW, 0.2f, $"FootprintWidthMeters too small for {kindValue}");
+                Assert.Greater(footprintD, 0.2f, $"FootprintDepthMeters too small for {kindValue}");
+                Assert.AreEqual(expectedW, footprintW, 0.001f, $"FootprintWidthMeters mismatch for {kindValue}");
+                Assert.AreEqual(expectedD, footprintD, 0.001f, $"FootprintDepthMeters mismatch for {kindValue}");
+
+                object byIndexSpec = getSpecByIndexMethod.Invoke(null, new object[] { count });
+                Assert.AreEqual(assetPath, (string)byIndexSpec.GetType().GetProperty("AssetPath").GetValue(byIndexSpec));
 
                 GameObject fbx = AssetDatabase.LoadAssetAtPath<GameObject>(assetPath);
                 if (fbx != null)
@@ -103,7 +164,12 @@ namespace ZSE.Tests.EditMode
                 count++;
             }
 
-            Assert.AreEqual(21, count, "Expected exactly 21 realistic Prop_Loot_* container specs.");
+            Assert.AreEqual(25, count, "Expected exactly 25 realistic Prop_Loot_* container specs.");
+
+            object lowFallback = getSpecByIndexMethod.Invoke(null, new object[] { -1 });
+            object highFallback = getSpecByIndexMethod.Invoke(null, new object[] { 99 });
+            Assert.AreEqual(ModelsFolder + "/Prop_Loot_CardboardBoxes.fbx", (string)lowFallback.GetType().GetProperty("AssetPath").GetValue(lowFallback));
+            Assert.AreEqual(ModelsFolder + "/Prop_Loot_CardboardBoxes.fbx", (string)highFallback.GetType().GetProperty("AssetPath").GetValue(highFallback));
         }
 
         [Test]
@@ -117,6 +183,10 @@ namespace ZSE.Tests.EditMode
                 ("Betriebs-Verbandkasten", "LOOT_MED", "Prop_Loot_MedCase.fbx"),
                 ("Antidot-Kühlschrank Labor", "LOOT_MED", "Prop_Loot_MedCooler.fbx"),
                 ("Serum-Kühltresor", "LOOT_MED", "Prop_Loot_MedCooler.fbx"),
+                ("Kühlschrank", "LOOT_MED", "Prop_Loot_MedCooler.fbx"),
+                ("Haushalts-Kühlschrank", "LOOT_SUPPLY", "Prop_Loot_Fridge.fbx"),
+                ("Küchen-Kühlschrank", "LOOT_SUPPLY", "Prop_Loot_Fridge.fbx"),
+                ("Kühlschrank", "LOOT_SUPPLY", "Prop_Loot_Fridge.fbx"),
                 ("Behandlungs-Wagen", "LOOT_MED", "Prop_Loot_MedCart.fbx"),
                 ("Antidot-Tresor", "LOOT_MED", "Prop_Loot_Safe.fbx"),
                 ("Asservaten-Tresor", "LOOT_TECH", "Prop_Loot_Safe.fbx"),
@@ -124,9 +194,19 @@ namespace ZSE.Tests.EditMode
                 ("Waffen-Racks", "LOOT_SUPPLY", "Prop_Loot_WeaponLocker.fbx"),
                 ("Wach-Spind", "LOOT_SUPPLY", "Prop_Loot_Locker.fbx"),
                 ("Kleiderschrank", "LOOT_SUPPLY", "Prop_Loot_Wardrobe.fbx"),
+                ("Wohnzimmer-Kommode", "LOOT_SUPPLY", "Prop_Loot_Dresser.fbx"),
+                ("Sideboard", "LOOT_SUPPLY", "Prop_Loot_Dresser.fbx"),
                 ("Werkzeugkoffer", "LOOT_SUPPLY", "Prop_Loot_Toolbox.fbx"),
                 ("Werkbank", "LOOT_SUPPLY", "Prop_Loot_Workbench.fbx"),
                 ("Ersatzteil-Regal", "LOOT_SUPPLY", "Prop_Loot_PartsShelf.fbx"),
+                ("Holzregal", "LOOT_SUPPLY", "Prop_Loot_WoodShelf.fbx"),
+                ("Bücherregal", "LOOT_SUPPLY", "Prop_Loot_WoodShelf.fbx"),
+                ("Wohnregal", "LOOT_SUPPLY", "Prop_Loot_WoodShelf.fbx"),
+                ("Reisetasche", "LOOT_SUPPLY", "Prop_Loot_DuffelBag.fbx"),
+                ("Sporttasche", "LOOT_SUPPLY", "Prop_Loot_DuffelBag.fbx"),
+                ("Duffel-Bag", "LOOT_SUPPLY", "Prop_Loot_DuffelBag.fbx"),
+                ("Seesack", "LOOT_SUPPLY", "Prop_Loot_DuffelBag.fbx"),
+                ("Sperrposten-Reisetasche", "LOOT_SUPPLY", "Prop_Loot_DuffelBag.fbx"),
                 ("Küchen-Vorräte", "LOOT_SUPPLY", "Prop_Loot_KitchenPantry.fbx"),
                 ("Büro-Kiste", "LOOT_SUPPLY", "Prop_Loot_CardboardBoxes.fbx"),
                 ("Paletten-Lager", "LOOT_SUPPLY", "Prop_Loot_PalletStack.fbx"),

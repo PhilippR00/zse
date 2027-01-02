@@ -1,44 +1,22 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using ZSE.Core.Simulation;
 
 namespace ZSE.Game.Runtime
 {
-    /// <summary>
-    /// Semantic 3D container families exported by Tools/Blender/build_loot_containers.py.
-    /// Every Prop_Loot_*.fbx uses the shared 2K PBR atlas Mat_Prop_Loot_Atlas.
-    /// </summary>
-    public enum LootContainerVisualKind
-    {
-        CardboardBoxes = 0,
-        FilingCabinet = 1,
-        MedCabinet = 2,
-        MedCase = 3,
-        MedCooler = 4,
-        MedCart = 5,
-        Safe = 6,
-        AmmoCrate = 7,
-        WeaponLocker = 8,
-        Locker = 9,
-        Wardrobe = 10,
-        Toolbox = 11,
-        Workbench = 12,
-        PartsShelf = 13,
-        KitchenPantry = 14,
-        PalletStack = 15,
-        ChemHazardDrum = 16,
-        ServerRack = 17,
-        ComputerDesk = 18,
-        ControlConsole = 19,
-        RadioStation = 20
-    }
-
     public readonly struct LootContainerVisualSpec
     {
         public LootContainerVisualKind Kind { get; }
         public string AssetFileName { get; }
         public string AssetPath { get; }
+        public string ResourcesPrefabPath { get; }
+        public string PrefabAssetPath { get; }
         public string Category { get; }
         public string DisplayTypeDe { get; }
+        public LootContainerSizeClass SizeClass { get; }
+        public float FootprintWidthMeters { get; }
+        public float FootprintDepthMeters { get; }
 
         public LootContainerVisualSpec(
             LootContainerVisualKind kind,
@@ -49,22 +27,32 @@ namespace ZSE.Game.Runtime
             Kind = kind;
             AssetFileName = assetFileName;
             AssetPath = LootContainerVisualResolver.ModelsFolder + "/" + assetFileName;
+            string baseName = Path.GetFileNameWithoutExtension(assetFileName);
+            ResourcesPrefabPath = LootContainerVisualResolver.ResourcesPrefabsFolder + "/" + baseName;
+            PrefabAssetPath = LootContainerVisualResolver.PrefabsFolder + "/" + baseName + ".prefab";
             Category = category;
             DisplayTypeDe = displayTypeDe;
+            SizeClass = LootSystemConfig.GetSizeClass(kind);
+            (float width, float depth) = LootSystemConfig.GetFootprintMeters(kind);
+            FootprintWidthMeters = width;
+            FootprintDepthMeters = depth;
         }
     }
 
     /// <summary>
     /// Pure deterministic resolver mapping every ZSE loot container label and crateKind
-    /// (LOOT_MED, LOOT_TECH, LOOT_SUPPLY) to a realistic 3D container FBX under
-    /// Assets/_Project/Art/Models/Props/Prop_Loot_*.fbx.
+    /// (LOOT_MED, LOOT_TECH, LOOT_SUPPLY) to one of the 25 realistic 3D container FBXs under
+    /// Assets/_Project/Art/Models/Props/Prop_Loot_*.fbx (reusing ZSE.Core.Simulation.LootContainerVisualKind).
     /// Zero UnityEngine dependencies, zero mutable static state, zero GetHashCode() drift.
     /// </summary>
     public static class LootContainerVisualResolver
     {
         public const string ModelsFolder = "Assets/_Project/Art/Models/Props";
+        public const string ResourcesPrefabsFolder = "Props/Loot";
+        public const string PrefabsFolder = "Assets/_Project/Resources/Props/Loot";
         public const string AtlasTexturePrefix = "Assets/_Project/Art/Textures/Props/T_Prop_Loot_Atlas";
         public const string AtlasMaterialName = "Mat_Prop_Loot_Atlas";
+        public const int SpecCount = 25;
 
         public static IReadOnlyList<LootContainerVisualSpec> AllSpecs => new[]
         {
@@ -88,8 +76,22 @@ namespace ZSE.Game.Runtime
             GetSpec(LootContainerVisualKind.ServerRack),
             GetSpec(LootContainerVisualKind.ComputerDesk),
             GetSpec(LootContainerVisualKind.ControlConsole),
-            GetSpec(LootContainerVisualKind.RadioStation)
+            GetSpec(LootContainerVisualKind.RadioStation),
+            GetSpec(LootContainerVisualKind.Fridge),
+            GetSpec(LootContainerVisualKind.Dresser),
+            GetSpec(LootContainerVisualKind.WoodShelf),
+            GetSpec(LootContainerVisualKind.DuffelBag)
         };
+
+        public static LootContainerVisualSpec GetSpecByIndex(int index)
+        {
+            if (index < 0 || index >= SpecCount)
+            {
+                return GetSpec(LootContainerVisualKind.CardboardBoxes);
+            }
+
+            return GetSpec((LootContainerVisualKind)index);
+        }
 
         public static LootContainerVisualSpec GetSpec(LootContainerVisualKind kind)
         {
@@ -135,6 +137,14 @@ namespace ZSE.Game.Runtime
                     return new LootContainerVisualSpec(LootContainerVisualKind.ControlConsole, "Prop_Loot_ControlConsole.fbx", "tech", "Steuerpult");
                 case LootContainerVisualKind.RadioStation:
                     return new LootContainerVisualSpec(LootContainerVisualKind.RadioStation, "Prop_Loot_RadioStation.fbx", "comms", "Funkstation");
+                case LootContainerVisualKind.Fridge:
+                    return new LootContainerVisualSpec(LootContainerVisualKind.Fridge, "Prop_Loot_Fridge.fbx", "residential", "Kühlschrank");
+                case LootContainerVisualKind.Dresser:
+                    return new LootContainerVisualSpec(LootContainerVisualKind.Dresser, "Prop_Loot_Dresser.fbx", "residential", "Kommode");
+                case LootContainerVisualKind.WoodShelf:
+                    return new LootContainerVisualSpec(LootContainerVisualKind.WoodShelf, "Prop_Loot_WoodShelf.fbx", "residential", "Holzregal");
+                case LootContainerVisualKind.DuffelBag:
+                    return new LootContainerVisualSpec(LootContainerVisualKind.DuffelBag, "Prop_Loot_DuffelBag.fbx", "storage", "Reisetasche");
                 case LootContainerVisualKind.CardboardBoxes:
                 default:
                     return new LootContainerVisualSpec(LootContainerVisualKind.CardboardBoxes, "Prop_Loot_CardboardBoxes.fbx", "storage", "Lagerkisten");
@@ -160,7 +170,20 @@ namespace ZSE.Game.Runtime
 
             if (label.Length > 0)
             {
-                // 1. Refrigerated medical / serum / antidote vaults (check before generic Safe/Tresor & Antidot; exclude cooling-tower tools)
+                // 1a. Household kitchen refrigerators (medical/serum/antidote coolers stay strictly on MedCooler)
+                if (ContainsAny(label, "haushalts-kühlschrank", "haushalts-kuehlschrank", "küchen-kühlschrank", "kuechen-kuehlschrank", "wohnungs-kühlschrank", "wohnungs-kuehlschrank"))
+                {
+                    return LootContainerVisualKind.Fridge;
+                }
+
+                if (!isMed &&
+                    ContainsAny(label, "kühlschrank", "kuehlschrank") &&
+                    !ContainsAny(label, "medizin", "serum", "antidot", "impf", "labor", "probe", "apotheke", "klinik"))
+                {
+                    return LootContainerVisualKind.Fridge;
+                }
+
+                // 1b. Refrigerated medical / serum / antidote vaults (check before generic Safe/Tresor & Antidot; exclude cooling-tower tools)
                 if (ContainsAny(label, "kühlschrank", "kuehlschrank", "kühlraum", "kuehlraum", "kühlbox", "kuehlbox", "kühltresor", "kuehltresor", "proben-kühler", "proben-kuehler"))
                 {
                     return LootContainerVisualKind.MedCooler;
@@ -265,10 +288,22 @@ namespace ZSE.Game.Runtime
                     return LootContainerVisualKind.Locker;
                 }
 
-                // 16. Residential wooden wardrobes
+                // 16a. Residential dressers & sideboards
+                if (ContainsAny(label, "kommode", "sideboard"))
+                {
+                    return LootContainerVisualKind.Dresser;
+                }
+
+                // 16b. Residential wooden wardrobes
                 if (ContainsAny(label, "kleiderschrank", "schlafzimmer-schrank", "kinder-schrank", "parkblick-schrank"))
                 {
                     return LootContainerVisualKind.Wardrobe;
+                }
+
+                // 16c. Everyday duffel / travel / sports bags (before generic "kiste"/"lager"/"sperrposten")
+                if (ContainsAny(label, "reisetasche", "sporttasche", "duffel", "seesack"))
+                {
+                    return LootContainerVisualKind.DuffelBag;
                 }
 
                 // 17. Workbenches
@@ -277,7 +312,13 @@ namespace ZSE.Game.Runtime
                     return LootContainerVisualKind.Workbench;
                 }
 
-                // 18. Heavy shelving / racks
+                // 18a. Residential wooden bookshelves & living-room shelves (before generic industrial "regal")
+                if (ContainsAny(label, "holzregal", "bücherregal", "buecherregal", "wohnregal"))
+                {
+                    return LootContainerVisualKind.WoodShelf;
+                }
+
+                // 18b. Heavy shelving / racks
                 if (ContainsAny(label, "regal"))
                 {
                     return LootContainerVisualKind.PartsShelf;

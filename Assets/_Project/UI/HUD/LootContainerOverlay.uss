@@ -1,0 +1,528 @@
+/* ============================================================================
+ZSE — LOOT CONTAINER SEARCH BAR & SLIM POPUP OVERLAY STYLESHEET
+Calm v0.9.5 Civil-Defense Style (tokens strictly from ZseDefaultTheme.tss)
+Zero hardcoded colors; zero loud yellow eyebrows; zero deprecated scale modes.
+============================================================================ */
+
+.hidden {
+    display: none;
+}
+
+.loot-overlay-root {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+}
+
+/* ============================================================================
+   1. NON-BLOCKING SEARCH PROGRESS BAR (bottom-centered, clear of crosshair)
+   ============================================================================ */
+
+.loot-search-bar-anchor {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 124px;
+    align-items: center;
+    justify-content: center;
+}
+
+.loot-search-bar-card {
+    width: 344px;
+    max-width: 90%;
+    background-color: var(--zse-glass-panel-calm);
+    border-width: 1px;
+    border-top-color: var(--zse-glass-edge-top);
+    border-right-color: var(--zse-border-default);
+    border-bottom-color: var(--zse-border-default);
+    border-left-color: var(--zse-border-default);
+    border-radius: var(--zse-radius-md);
+    padding: 10px 14px;
+    flex-direction: column;
+}
+
+.loot-search-header {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+}
+
+.loot-search-title {
+    color: var(--zse-text-primary);
+    font-size: var(--zse-font-base);
+    -unity-font-style: bold;
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-right: 10px;
+}
+
+.loot-search-progress-value {
+    color: var(--zse-text-secondary);
+    font-size: var(--zse-font-sm);
+    -unity-font-style: bold;
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
+.loot-search-bar-track {
+    height: 6px;
+    background-color: var(--zse-surface-track);
+    border-width: 1px;
+    border-color: var(--zse-border-subtle);
+    border-radius: var(--zse-radius-xs);
+    overflow: hidden;
+    margin-bottom: 6px;
+}
+
+.loot-search-bar-fill {
+    height: 100%;
+    width: 0%;
+    background-color: var(--zse-moss-bright);
+    border-radius: var(--zse-radius-xs);
+}
+
+.loot-search-cancel-hint {
+    color: var(--zse-text-muted);
+    font-size: var(--zse-font-xs);
+    -unity-text-align: middle-center;
+    white-space: normal;
+}
+
+/* ============================================================================
+   2. SLIM CONTAINER POPUP (right-of-center, transparent click-catcher)
+   ============================================================================ */
+
+.loot-popup-backdrop {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    background-color: var(--zse-transparent);
+    align-items: flex-end;
+    justify-content: center;
+    padding-top: var(--zse-space-6);
+    padding-bottom: var(--zse-space-6);
+    padding-left: var(--zse-space-6);
+    padding-right: 12%;
+}
+
+.loot-popup-panel {
+    width: 430px;
+    max-width: 92%;
+    background-color: var(--zse-glass-panel-calm);
+    border-width: 1px;
+    border-top-color: var(--zse-glass-edge-top);
+    border-right-color: var(--zse-border-default);
+    border-bottom-color: var(--zse-border-default);
+    border-left-color: var(--zse-border-default);
+    border-radius: var(--zse-radius-md);
+    padding: 14px 16px;
+    flex-direction: column;
+}
+
+/* HEADER */
+
+.loot-popup-header {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: flex-start;
+    padding-bottom: 10px;
+    margin-bottom: 10px;
+    border-bottom-width: 1px;
+    border-bottom-color: var(--zse-divider-soft);
+    flex-shrink: 0;
+}
+
+.loot-popup-header-text {
+    flex-direction: column;
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
+    margin-right: 12px;
+}
+
+.loot-popup-title {
+    color: var(--zse-text-primary);
+    font-size: var(--zse-font-xl);
+    -unity-font-style: bold;
+    white-space: normal;
+}
+
+.loot-popup-subtitle {
+    color: var(--zse-text-secondary);
+    font-size: var(--zse-font-sm);
+    margin-top: 2px;
+    white-space: normal;
+}
+
+.loot-popup-close-btn {
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    margin: 0;
+    background-color: var(--zse-surface-subtle);
+    color: var(--zse-text-secondary);
+    font-size: var(--zse-font-xl);
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+    border-width: 1px;
+    border-color: var(--zse-border-subtle);
+    border-radius: var(--zse-radius-sm);
+    flex-shrink: 0;
+}
+
+.loot-popup-close-btn:hover {
+    background-color: var(--zse-surface-hover);
+    border-color: var(--zse-border-strong);
+    color: var(--zse-text-primary);
+}
+
+.loot-popup-close-btn:focus {
+    border-color: var(--zse-border-amber);
+}
+
+/* FEEDBACK */
+
+.loot-popup-feedback {
+    background-color: var(--zse-red-wash);
+    border-width: 1px;
+    border-left-width: 3px;
+    border-top-color: var(--zse-border-red-soft);
+    border-right-color: var(--zse-border-red-soft);
+    border-bottom-color: var(--zse-border-red-soft);
+    border-left-color: var(--zse-red);
+    border-radius: var(--zse-radius-sm);
+    color: var(--zse-red-soft);
+    font-size: var(--zse-font-sm);
+    -unity-font-style: bold;
+    padding: 6px 10px;
+    margin-bottom: 10px;
+    white-space: normal;
+    flex-shrink: 0;
+}
+
+/* ITEMS LIST (0-3 CARDS) */
+
+.loot-popup-items-list {
+    flex-direction: column;
+    margin-bottom: 4px;
+    flex-shrink: 0;
+}
+
+.loot-item-card {
+    flex-direction: row;
+    align-items: center;
+    background-color: var(--zse-card-bg-calm);
+    border-top-width: 1px;
+    border-right-width: 1px;
+    border-bottom-width: 1px;
+    border-left-width: 3px;
+    border-top-color: var(--zse-border-subtle-soft);
+    border-right-color: var(--zse-border-subtle-soft);
+    border-bottom-color: var(--zse-border-subtle-soft);
+    border-left-color: var(--zse-plaster);
+    border-radius: var(--zse-radius-sm);
+    padding: 7px 9px 7px 7px;
+    margin-bottom: 6px;
+}
+
+.loot-item-card:hover {
+    background-color: var(--zse-card-hover-calm);
+    border-top-color: var(--zse-border-strong);
+    border-right-color: var(--zse-border-strong);
+    border-bottom-color: var(--zse-border-strong);
+}
+
+.loot-item-card:focus {
+    border-top-color: var(--zse-border-amber);
+    border-right-color: var(--zse-border-amber);
+    border-bottom-color: var(--zse-border-amber);
+}
+
+.loot-item-cat-med {
+    border-left-color: var(--zse-red);
+}
+
+.loot-item-cat-antidote {
+    border-left-color: var(--zse-amber);
+}
+
+.loot-item-cat-consumable {
+    border-left-color: var(--zse-moss-bright);
+}
+
+.loot-item-cat-ammo {
+    border-left-color: var(--zse-info);
+}
+
+.loot-item-cat-weapon {
+    border-left-color: var(--zse-rust-soft);
+}
+
+.loot-item-cat-mod {
+    border-left-color: var(--zse-ochre);
+}
+
+.loot-item-icon {
+    width: 52px;
+    height: 52px;
+    background-color: var(--zse-overlay-95);
+    border-width: 1px;
+    border-color: var(--zse-border-subtle);
+    border-radius: var(--zse-radius-sm);
+    margin-right: 10px;
+    flex-shrink: 0;
+    background-size: contain;
+    background-position: center;
+    background-repeat: no-repeat;
+}
+
+.loot-item-info {
+    flex-direction: column;
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
+    margin-right: 8px;
+}
+
+.loot-item-title-row {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.loot-item-name {
+    color: var(--zse-text-primary);
+    font-size: var(--zse-font-md);
+    -unity-font-style: bold;
+    flex-shrink: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-right: 6px;
+}
+
+.loot-item-qty {
+    color: var(--zse-text-primary);
+    background-color: var(--zse-overlay-95);
+    border-width: 1px;
+    border-color: var(--zse-border-default);
+    border-radius: var(--zse-radius-xs);
+    font-size: var(--zse-font-xs);
+    -unity-font-style: bold;
+    padding: 0 5px;
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
+.loot-item-mods {
+    color: var(--zse-info-text);
+    font-size: var(--zse-font-xs);
+    margin-top: 2px;
+    white-space: normal;
+}
+
+.loot-item-meta-row {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-top: 3px;
+}
+
+.loot-item-weight {
+    color: var(--zse-text-secondary);
+    font-size: var(--zse-font-sm);
+    margin-right: 10px;
+    white-space: nowrap;
+}
+
+.loot-item-value {
+    color: var(--zse-text-dim);
+    font-size: var(--zse-font-sm);
+    margin-right: 8px;
+    white-space: nowrap;
+}
+
+.loot-item-raid-only {
+    color: var(--zse-red-soft);
+    background-color: var(--zse-red-wash);
+    border-width: 1px;
+    border-color: var(--zse-border-red-soft);
+    border-radius: var(--zse-radius-xs);
+    font-size: var(--zse-font-xs);
+    -unity-font-style: bold;
+    padding: 0 4px;
+    white-space: nowrap;
+}
+
+.loot-item-secure-btn {
+    height: 30px;
+    padding: 0 10px;
+    margin: 0;
+    background-color: var(--zse-surface-subtle);
+    color: var(--zse-text-primary);
+    font-size: var(--zse-font-xs);
+    -unity-font-style: bold;
+    letter-spacing: 0.6px;
+    border-width: 1px;
+    border-color: var(--zse-border-amber-soft);
+    border-radius: var(--zse-radius-sm);
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
+.loot-item-secure-btn:hover {
+    background-color: var(--zse-amber-wash-strong);
+    border-color: var(--zse-amber);
+    color: var(--zse-amber-highlight);
+}
+
+.loot-item-secure-btn:focus {
+    border-color: var(--zse-amber);
+}
+
+.loot-item-secure-btn:disabled {
+    background-color: var(--zse-surface-disabled);
+    border-color: var(--zse-border-subtle);
+    color: var(--zse-text-muted);
+    opacity: 0.55;
+}
+
+/* EMPTY STATE */
+
+.loot-popup-empty-state {
+    color: var(--zse-text-muted);
+    font-size: var(--zse-font-base);
+    -unity-text-align: middle-center;
+    background-color: var(--zse-surface-subtle);
+    border-width: 1px;
+    border-color: var(--zse-border-subtle-soft);
+    border-radius: var(--zse-radius-sm);
+    padding: 18px 14px;
+    margin-bottom: 10px;
+    white-space: normal;
+}
+
+/* FOOTER */
+
+.loot-popup-footer {
+    flex-direction: column;
+    padding-top: 10px;
+    border-top-width: 1px;
+    border-top-color: var(--zse-divider-soft);
+    flex-shrink: 0;
+}
+
+.loot-footer-status-row {
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-between;
+    margin-bottom: 10px;
+}
+
+.loot-weight-col {
+    flex-direction: column;
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
+    margin-right: 12px;
+}
+
+.loot-weight-header {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 4px;
+}
+
+.loot-weight-caption {
+    color: var(--zse-text-muted);
+    font-size: var(--zse-font-xs);
+    -unity-font-style: bold;
+    letter-spacing: 0.7px;
+}
+
+.loot-weight-label {
+    color: var(--zse-text-secondary);
+    font-size: var(--zse-font-sm);
+    -unity-font-style: bold;
+    white-space: nowrap;
+}
+
+.loot-weight-bar-track {
+    height: 7px;
+    background-color: var(--zse-surface-track);
+    border-width: 1px;
+    border-color: var(--zse-border-subtle);
+    border-radius: var(--zse-radius-xs);
+    overflow: hidden;
+}
+
+.loot-weight-bar-fill {
+    height: 100%;
+    width: 0%;
+    border-radius: var(--zse-radius-xs);
+}
+
+.loot-weight-normal {
+    background-color: var(--zse-moss-bright);
+}
+
+.loot-weight-heavy {
+    background-color: var(--zse-amber);
+}
+
+.loot-weight-overweight {
+    background-color: var(--zse-red);
+}
+
+.loot-secure-pill {
+    color: var(--zse-text-secondary);
+    background-color: var(--zse-surface-subtle);
+    border-width: 1px;
+    border-color: var(--zse-border-default);
+    border-radius: var(--zse-radius-sm);
+    font-size: var(--zse-font-xs);
+    -unity-font-style: bold;
+    letter-spacing: 0.6px;
+    padding: 4px 9px;
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
+.loot-take-all-btn {
+    height: 34px;
+    padding: 0 14px;
+    margin: 0;
+    background-color: var(--zse-moss-wash-strong);
+    color: var(--zse-text-primary);
+    font-size: var(--zse-font-base);
+    -unity-font-style: bold;
+    letter-spacing: 0.7px;
+    border-width: 1px;
+    border-color: var(--zse-border-moss);
+    border-radius: var(--zse-radius-sm);
+}
+
+.loot-take-all-btn:hover {
+    background-color: var(--zse-moss-bright);
+    color: var(--zse-text-dark);
+    border-color: var(--zse-moss-pale);
+}
+
+.loot-take-all-btn:focus {
+    border-color: var(--zse-moss-pale);
+}
+
+.loot-take-all-btn:disabled {
+    background-color: var(--zse-surface-disabled);
+    border-color: var(--zse-border-subtle);
+    color: var(--zse-text-muted);
+    opacity: 0.60;
+}
