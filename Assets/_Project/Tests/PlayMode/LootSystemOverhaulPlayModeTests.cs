@@ -169,6 +169,7 @@ namespace ZSE.Tests.PlayMode
             // Disable nearby AI so search is not interrupted by downed/death during the UI flow test.
             DisableActiveEnemiesForIsolatedTest(coord);
 
+            Vector3 startBodyPos = coord.PlayerController.transform.position;
             Vector3 startPos = coord.PlayerController.FootWorldPosition;
             Vector3 forward = coord.PlayerController.transform.forward;
             forward.y = 0f;
@@ -209,7 +210,7 @@ namespace ZSE.Tests.PlayMode
             Assert.That(container.RuntimeState.IsSearched, Is.False);
             Assert.That(coord.LootContainerOverlay.IsOpen, Is.False);
 
-            coord.PlayerController.TeleportTo(startPos + (forward * -0.65f), coord.PlayerController.transform.rotation);
+            coord.PlayerController.TeleportTo(startBodyPos + (forward * -0.65f), coord.PlayerController.transform.rotation);
             Physics.SyncTransforms();
             float cancelDeadline = Time.realtimeSinceStartup + 1.5f;
             while (coord.LootSearchSession.IsActive && Time.realtimeSinceStartup < cancelDeadline)
@@ -223,7 +224,7 @@ namespace ZSE.Tests.PlayMode
             Assert.That(coord.LootContainerOverlay.IsSearchBarVisible, Is.False, "Cancelled search must hide progress bar.");
 
             // 3. Return to start position, start search again, stand still until completed
-            coord.PlayerController.TeleportTo(startPos, coord.PlayerController.transform.rotation);
+            coord.PlayerController.TeleportTo(startBodyPos, coord.PlayerController.transform.rotation);
             Physics.SyncTransforms();
             yield return null;
 
@@ -504,8 +505,9 @@ namespace ZSE.Tests.PlayMode
             ctx.ClientCoord.RegisterSeededSearchableContainer(clientMirror);
             Assert.That(clientMirror.RuntimeState.IsSearched, Is.False);
 
-            // Position Client safely right next to the container with clear LOS
-            ctx.ClientController.TeleportTo(nearPos, Quaternion.identity);
+            // Position Client safely right next to the container with clear LOS and sync authoritative server pose
+            ctx.ClientController.TeleportTo(nearPos + (Vector3.up * 1.08f), Quaternion.identity);
+            ctx.HostNetAuth.ApplyValidatedClientPoseOnServer(clientId, nearPos, 0f, true, true, "CoopLootClient");
             ctx.HostCoordinator.ParticipantSystem.UpdateValidatedPosition(clientId, nearPos.x, nearPos.y, nearPos.z);
             Physics.SyncTransforms();
 
@@ -902,6 +904,152 @@ namespace ZSE.Tests.PlayMode
 #else
             yield break;
 #endif
+        }
+
+        [UnityTest]
+        public IEnumerator Capture_LootOverhaul_1080pScreenshots()
+        {
+            const string flagPath = "Temp/zse_capture_loot_overhaul.flag";
+            if (!File.Exists(flagPath))
+            {
+                yield break;
+            }
+
+            string outDir = Path.GetFullPath("Temp/LootOverhaulVerify");
+            Directory.CreateDirectory(outDir);
+
+            AsyncOperation loadOp = SceneManager.LoadSceneAsync(Map01SceneName, LoadSceneMode.Single);
+            Assert.That(loadOp, Is.Not.Null);
+            while (!loadOp.isDone) yield return null;
+            yield return null;
+
+            RaidGameCoordinator coord = UnityEngine.Object.FindAnyObjectByType<RaidGameCoordinator>();
+            Assert.That(coord, Is.Not.Null);
+            Assert.That(coord.LargeMapRuntime, Is.Not.Null);
+            DisableActiveEnemiesForIsolatedTest(coord);
+
+            // Materialize deterministic daytime residential containers on Map01.
+            coord.LargeMapRuntime.SpawnSeededWorldLoot(coord, explicitSeed: 424242, explicitIsNight: false);
+            yield return null;
+            yield return null;
+
+            // Find a real materialized residential everyday container (prefer one of the 4 new everyday kinds: Fridge/Dresser/WoodShelf/DuffelBag)
+            // with an unobstructed indoor camera vantage ~1.85m in front of its face.
+            LootContainerInteractable heroContainer = null;
+            Vector3 vantageBodyPos = Vector3.zero;
+            Quaternion vantageRot = Quaternion.identity;
+            IReadOnlyList<LootContainerInteractable> containers = coord.ActiveSearchableContainers;
+            for (int pass = 0; pass < 2 && heroContainer == null; pass++)
+            {
+                for (int i = 0; i < containers.Count; i++)
+                {
+                    LootContainerInteractable c = containers[i];
+                    if (c == null || c.RuntimeState == null) continue;
+                    bool isNewKind = c.VisualKind == LootContainerVisualKind.Fridge ||
+                                     c.VisualKind == LootContainerVisualKind.Dresser ||
+                                     c.VisualKind == LootContainerVisualKind.WoodShelf ||
+                                     c.VisualKind == LootContainerVisualKind.DuffelBag;
+                    if (pass == 0 && !isNewKind) continue;
+                    if (c.ContainerSubtitle.IndexOf("Wohnhaus", StringComparison.OrdinalIgnoreCase) < 0) continue;
+
+                    Vector3 fwd = c.transform.forward;
+                    fwd.y = 0f;
+                    if (fwd.sqrMagnitude < 0.001f) fwd = Vector3.forward;
+                    fwd.Normalize();
+
+                    float[] dists = { 2.0f, 1.65f, 2.35f };
+                    float[] angles = { 0f, 25f, -25f, 45f, -45f };
+                    for (int di = 0; di < dists.Length && heroContainer == null; di++)
+                    {
+                        for (int ai = 0; ai < angles.Length && heroContainer == null; ai++)
+                        {
+                            Vector3 dir = Quaternion.Euler(0f, angles[ai], 0f) * fwd;
+                            Vector3 candFoot = c.transform.position + dir * dists[di];
+                            Vector3 candEye = candFoot + Vector3.up * 1.50f;
+                            if (!Physics.CheckSphere(candFoot + Vector3.up * 0.9f, 0.34f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) &&
+                                c.HasLineOfSight(candEye, ignoredPlayerRoot: null))
+                            {
+                                heroContainer = c;
+                                vantageBodyPos = candFoot + Vector3.up * 1.08f;
+                                Vector3 look = (c.transform.position + Vector3.up * 0.85f) - candEye;
+                                look.y = 0f;
+                                vantageRot = Quaternion.LookRotation(look.normalized, Vector3.up);
+                            }
+                        }
+                    }
+                }
+            }
+
+            Assert.That(heroContainer, Is.Not.Null, "Expected an unobstructed residential everyday container on Map01.");
+
+            // Place the player inside the residential room looking right at the real container.
+            coord.PlayerController.TeleportTo(vantageBodyPos, vantageRot);
+            Physics.SyncTransforms();
+
+            // Add a soft local fill light just for clear interior readability during capture if the room is shadowed.
+            var fillLightGo = new GameObject("_TempCaptureInteriorFill");
+            _cleanupObjects.Add(fillLightGo);
+            fillLightGo.transform.position = vantageBodyPos + Vector3.up * 0.65f;
+            Light fillLight = fillLightGo.AddComponent<Light>();
+            fillLight.type = LightType.Point;
+            fillLight.range = 8f;
+            fillLight.intensity = 1.6f;
+            fillLight.color = new Color(1.0f, 0.96f, 0.90f);
+
+            // Also ensure a 3-item state for the popup showcase on our real hero container so all 3 slots, icons, kg, CR & SECURE buttons are visible!
+            var showcasePlan = new PlannedContainerSpawn(
+                heroContainer.ContainerSlotId,
+                "res_showcase",
+                LootBuildingClass.Residential,
+                LootRoomType.LivingBedroomHall,
+                heroContainer.VisualKind,
+                LootSystemConfig.GetSizeClass(heroContainer.VisualKind),
+                heroContainer.ContainerLabel,
+                heroContainer.ContainerSubtitle,
+                new SimVector3(heroContainer.transform.position.x, heroContainer.transform.position.y, heroContainer.transform.position.z),
+                heroContainer.transform.eulerAngles.y,
+                LootSystemConfig.GetSearchDurationSeconds(heroContainer.VisualKind),
+                isOutdoorCurated: false,
+                new[]
+                {
+                    new LootContainerSlotItem(0, "loot_canned_food", 2),
+                    new LootContainerSlotItem(1, "med_bandage", 2),
+                    new LootContainerSlotItem(2, "loot_electronics", 1)
+                });
+            heroContainer.ConfigureSeededContainer(showcasePlan, heroContainer.HighlightRenderer);
+
+            coord.LootContainerOverlay.EnsureVisualTreeBound();
+            yield return null;
+            yield return null;
+            yield return new WaitForSecondsRealtime(0.4f);
+
+            // Shot 1: Residential interior with real everyday container + context HUD prompt "[E] Durchsuchen: ..."
+            yield return new WaitForEndOfFrame();
+            ScreenCapture.CaptureScreenshot(Path.Combine(outDir, "01_residential_interior.png"));
+            yield return null;
+            yield return new WaitForSecondsRealtime(0.35f);
+
+            // Shot 2: Active Extraction Search Progress HUD (~62% progress)
+            coord.LootContainerOverlay.ShowSearchProgress(heroContainer.ContainerLabel, 0.62f, 0.53f);
+            yield return null;
+            yield return new WaitForSecondsRealtime(0.35f);
+            yield return new WaitForEndOfFrame();
+            ScreenCapture.CaptureScreenshot(Path.Combine(outDir, "02_search_progress_hud.png"));
+            yield return null;
+            yield return new WaitForSecondsRealtime(0.35f);
+
+            // Shot 3: Completed search -> open sleek right-docked Container UI Popup with 3 items, weight bar & Secure pill
+            coord.LootContainerOverlay.HideSearchProgress();
+            heroContainer.RuntimeState.MarkSearched();
+            coord.TryStartOrOpenSearchableContainer(heroContainer);
+            yield return null;
+            yield return new WaitForSecondsRealtime(0.4f);
+            yield return new WaitForEndOfFrame();
+            ScreenCapture.CaptureScreenshot(Path.Combine(outDir, "03_container_popup_ui.png"));
+            yield return null;
+            yield return new WaitForSecondsRealtime(0.5f);
+
+            coord.CloseLootContainerPopup();
         }
 
         private static IEnumerator PumpUntil(TwoPeerContext ctx, Func<bool> predicate, float timeoutSeconds)

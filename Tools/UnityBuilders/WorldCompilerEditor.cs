@@ -7780,7 +7780,7 @@ public static class WorldCompilerEditor
 
         if (pendingLootCandidates.Count >= targetTotalSlots) return 0;
 
-        var mergedPropsByFloor = MergeFloorBoundsDictionaries(fixedPropLocalBoundsPerFloor, placedPropLocalBoundsPerFloor);
+        var mergedPropsByFloor = MergeFloorBoundsDictionaries(fixedPropLocalBoundsPerFloor, placedPropLocalBoundsPerFloor, null);
         var slotsPerRoom = new Dictionary<(int, string), int>();
         for (int i = 0; i < pendingLootCandidates.Count; i++)
         {
@@ -21752,7 +21752,19 @@ public static class WorldCompilerEditor
         const float minOutdoorSlotSpacing = 8.0f;
         var slots = new List<MapLootCandidateSlot>(maxTotalCurated);
         var placedXZ = new List<Vector2>(maxTotalCurated);
-        Vector2[] cardinals = { Vector2.right, Vector2.left, Vector2.up, Vector2.down };
+        Vector2[] compassDirs =
+        {
+            new Vector2(1f, 0f),
+            new Vector2(-1f, 0f),
+            new Vector2(0f, 1f),
+            new Vector2(0f, -1f),
+            new Vector2(0.7071f, 0.7071f),
+            new Vector2(-0.7071f, 0.7071f),
+            new Vector2(0.7071f, -0.7071f),
+            new Vector2(-0.7071f, -0.7071f),
+        };
+        float[] propOffsets = { 1.45f, 2.35f, 3.45f };
+        float[] poiOffsets = { 2.4f, 3.8f, 5.4f, 7.2f };
 
         bool TryAddCuratedSlot(
             Vector2 candXZ,
@@ -21800,7 +21812,7 @@ public static class WorldCompilerEditor
             string fallbackLabel)
         {
             int added = 0;
-            if (source == null) return 0;
+            if (source == null || maxForBucket <= 0) return 0;
             for (int i = 0; i < source.Count && added < maxForBucket && slots.Count < maxTotalCurated; i++)
             {
                 Transform tr = source[i].tr;
@@ -21813,16 +21825,22 @@ public static class WorldCompilerEditor
                 Vector2 center = new Vector2(b.center.x, b.center.z);
                 float extX = Mathf.Max(0.45f, b.extents.x);
                 float extZ = Mathf.Max(0.45f, b.extents.z);
-                for (int di = 0; di < cardinals.Length; di++)
+                bool placed = false;
+                for (int ri = 0; ri < propOffsets.Length && !placed; ri++)
                 {
-                    Vector2 dir = cardinals[(di + i) % cardinals.Length];
-                    float reach = (Mathf.Abs(dir.x) > 0.5f ? extX : extZ) + 1.55f;
-                    Vector2 cand = center + dir * reach;
-                    float yaw = Mathf.Atan2(dir.x, dir.y) * Mathf.Rad2Deg;
-                    if (TryAddCuratedSlot(cand, yaw, minRoadPad, bc, rt, categoryTag, string.IsNullOrEmpty(propLabel) ? fallbackLabel : propLabel))
+                    for (int di = 0; di < compassDirs.Length; di++)
                     {
-                        added++;
-                        break;
+                        Vector2 dir = compassDirs[(di + i) % compassDirs.Length];
+                        float radialExt = Mathf.Abs(dir.x) * extX + Mathf.Abs(dir.y) * extZ;
+                        float reach = radialExt + propOffsets[ri];
+                        Vector2 cand = center + dir * reach;
+                        float yaw = Mathf.Atan2(dir.x, dir.y) * Mathf.Rad2Deg;
+                        if (TryAddCuratedSlot(cand, yaw, minRoadPad, bc, rt, categoryTag, string.IsNullOrEmpty(propLabel) ? fallbackLabel : propLabel))
+                        {
+                            added++;
+                            placed = true;
+                            break;
+                        }
                     }
                 }
             }
@@ -21849,16 +21867,22 @@ public static class WorldCompilerEditor
                 Vector2 center = new Vector2(b.center.x, b.center.z);
                 float extX = Mathf.Max(2.0f, b.extents.x);
                 float extZ = Mathf.Max(2.0f, b.extents.z);
-                for (int di = 0; di < cardinals.Length; di++)
+                bool placed = false;
+                for (int ri = 0; ri < poiOffsets.Length && !placed; ri++)
                 {
-                    Vector2 dir = cardinals[(di + i) % cardinals.Length];
-                    float reach = (Mathf.Abs(dir.x) > 0.5f ? extX : extZ) + 2.4f;
-                    Vector2 cand = center + dir * reach;
-                    float yaw = Mathf.Atan2(dir.x, dir.y) * Mathf.Rad2Deg;
-                    if (TryAddCuratedSlot(cand, yaw, minRoadPad, bc, rt, categoryTag, label))
+                    for (int di = 0; di < compassDirs.Length; di++)
                     {
-                        added++;
-                        break;
+                        Vector2 dir = compassDirs[(di + i) % compassDirs.Length];
+                        float radialExt = Mathf.Abs(dir.x) * extX + Mathf.Abs(dir.y) * extZ;
+                        float reach = radialExt + poiOffsets[ri];
+                        Vector2 cand = center + dir * reach;
+                        float yaw = Mathf.Atan2(dir.x, dir.y) * Mathf.Rad2Deg;
+                        if (TryAddCuratedSlot(cand, yaw, minRoadPad, bc, rt, categoryTag, label))
+                        {
+                            added++;
+                            placed = true;
+                            break;
+                        }
                     }
                 }
             }
@@ -21870,18 +21894,19 @@ public static class WorldCompilerEditor
             roadsideProps,
             (n, lbl) => n.StartsWith("WarnBarrier_", StringComparison.Ordinal) || n.StartsWith("Barricade_", StringComparison.Ordinal) || lbl.IndexOf("Sperrposten", StringComparison.OrdinalIgnoreCase) >= 0,
             maxForBucket: 4,
-            minRoadPad: 1.4f,
+            minRoadPad: 0.90f,
             LootBuildingClass.OutdoorCheckpoint,
             LootRoomType.OutdoorCheckpoint,
             "Checkpoint",
             "Sperrposten");
         if (checkpointCount < 3)
         {
-            TryFillFromPoiCourtyards(
+            checkpointCount += TryFillFromPoiCourtyards(
                 n => n.Contains("wachposten") || n.Contains("nordtor_wache") || n.Contains("checkpoint") ||
-                     n.Contains("b54_rastposten") || n.Contains("werkstor") || n.Contains("bahnuebergang_wache"),
+                     n.Contains("b54_rastposten") || n.Contains("werkstor") || n.Contains("bahnuebergang_wache") ||
+                     n.Contains("sanitaetsstation") || n.Contains("rathaus") || n.Contains("notaufnahme"),
                 maxToAdd: 3 - checkpointCount,
-                minRoadPad: 1.5f,
+                minRoadPad: 1.15f,
                 LootBuildingClass.OutdoorCheckpoint,
                 LootRoomType.OutdoorCheckpoint,
                 "Checkpoint",
@@ -21893,36 +21918,61 @@ public static class WorldCompilerEditor
             industrialProps,
             (n, _) => n.StartsWith("InfillContainer_", StringComparison.Ordinal) || n.StartsWith("IndPallet_", StringComparison.Ordinal),
             maxForBucket: 4,
-            minRoadPad: 2.2f,
+            minRoadPad: 1.65f,
             LootBuildingClass.OutdoorConstructionLoading,
             LootRoomType.OutdoorLoading,
             "Loading",
             "Laderampe / Hof");
-        if (loadingCount < 3)
+        if (loadingCount < 4)
         {
-            TryFillFromPoiCourtyards(
+            loadingCount += TryFillFromPoiCourtyards(
                 n => n.Contains("werkstatt") || n.Contains("gueterabfertigung") || n.Contains("spedition") ||
                      n.Contains("lokschuppen") || n.Contains("rangierhalle") || n.Contains("klaerwerk") ||
                      n.Contains("gefahrstoff_lager") || n.Contains("reaktorhalle") || n.Contains("schlammhalle") ||
-                     n.Contains("garagenhof"),
-                maxToAdd: 3 - loadingCount,
-                minRoadPad: 2.2f,
+                     n.Contains("garagenhof") || n.Contains("nahkauf") || n.Contains("eisenwaren") ||
+                     n.Contains("trafo") || n.Contains("versorgung") || n.Contains("lager") || n.Contains("klinik") ||
+                     n.Contains("baeckerei") || n.Contains("postamt"),
+                maxToAdd: 4 - loadingCount,
+                minRoadPad: 1.65f,
                 LootBuildingClass.OutdoorConstructionLoading,
                 LootRoomType.OutdoorLoading,
                 "Loading",
                 "Hof-Ladezone");
         }
 
-        // 3. OutdoorGardenShed: residential/allotment garden sheds (strictly inside lot/yard, never on roads or rivers!)
-        TryFillFromFilteredProps(
+        // 3. OutdoorGardenShed: residential/allotment garden sheds & garden work areas (strictly inside lot/yard, never on roads or rivers!)
+        int gardenCount = TryFillFromFilteredProps(
             gardenProps,
             (n, _) => n.StartsWith("GardenShed_", StringComparison.Ordinal) || n.StartsWith("AllotmentShed_", StringComparison.Ordinal) || n.StartsWith("BlockShed_", StringComparison.Ordinal),
             maxForBucket: 4,
-            minRoadPad: 2.8f,
+            minRoadPad: 2.2f,
             LootBuildingClass.OutdoorGardenShed,
             LootRoomType.OutdoorShed,
             "GardenShed",
             "Gartenschuppen");
+        if (gardenCount < 3)
+        {
+            gardenCount += TryFillFromFilteredProps(
+                gardenProps,
+                (n, _) => n.StartsWith("AllotmentProp_", StringComparison.Ordinal) || n.StartsWith("GardenProp_", StringComparison.Ordinal) || n.StartsWith("AllotmentBed_", StringComparison.Ordinal) || n.StartsWith("BlockBed_", StringComparison.Ordinal),
+                maxForBucket: 3 - gardenCount,
+                minRoadPad: 2.2f,
+                LootBuildingClass.OutdoorGardenShed,
+                LootRoomType.OutdoorShed,
+                "GardenShed",
+                "Gartenparzelle");
+        }
+        if (gardenCount < 2)
+        {
+            TryFillFromPoiCourtyards(
+                n => n.Contains("gaertnerei") || n.Contains("garten") || n.Contains("efh") || n.Contains("reihenhaus") || n.Contains("vereinsheim"),
+                maxToAdd: 2 - gardenCount,
+                minRoadPad: 2.2f,
+                LootBuildingClass.OutdoorGardenShed,
+                LootRoomType.OutdoorShed,
+                "GardenShed",
+                "Gartenschuppen");
+        }
 
         return slots;
     }

@@ -4571,7 +4571,17 @@ namespace ZSE.Game.Runtime
 
                 if (_cachedLargeMapRuntime != null)
                 {
-                    _cachedLargeMapRuntime.SpawnSeededWorldLoot(_coordinator, replicatedSeed, replicatedIsNight);
+                    // Guard against single-scene 2-peer PlayMode tests where Host and Client share one LargeMapWorldRuntime:
+                    // on real remote clients ActiveWorldLootSeed starts at 0 so SpawnSeededWorldLoot always materializes cleanly.
+                    bool alreadyMaterializedSameSeed =
+                        _cachedLargeMapRuntime.ActiveWorldLootSeed == replicatedSeed &&
+                        _cachedLargeMapRuntime.ActiveWorldLootIsNight == replicatedIsNight &&
+                        _cachedLargeMapRuntime.ActiveSearchableContainerCount > 0;
+                    if (!alreadyMaterializedSameSeed)
+                    {
+                        _cachedLargeMapRuntime.SpawnSeededWorldLoot(_coordinator, replicatedSeed, replicatedIsNight);
+                    }
+
                     _lastSpawnedClientLootSeed = replicatedSeed;
                     _lastSpawnedClientLootIsNight = replicatedIsNight;
                     spawnedSeedLootNow = true;
