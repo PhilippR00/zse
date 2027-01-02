@@ -1043,6 +1043,12 @@ namespace ZSE.Game.Runtime
                     candidateSpecs,
                     lootConfig);
 
+                Vector3? activeOutpostChestPos = null;
+                if (_outpostRuntime != null && _outpostRuntime.OutpostChest != null)
+                {
+                    activeOutpostChestPos = _outpostRuntime.OutpostChest.transform.position;
+                }
+
                 for (int i = 0; i < plannedContainers.Count; i++)
                 {
                     PlannedContainerSpawn planned = plannedContainers[i];
@@ -1057,12 +1063,25 @@ namespace ZSE.Game.Runtime
                     float groundY = ResolveContainerGroundY(rawPos, planned.IsOutdoorCurated);
                     Vector3 groundedPos = new Vector3(rawPos.x, groundY, rawPos.z);
 
+                    // Prevent dynamic loot containers from overlapping or blocking the seed-placed Raider Outpost Chest / Outpost props.
+                    if (IsBlockedByActiveOutpostDressing(groundedPos, activeOutpostChestPos))
+                    {
+                        continue;
+                    }
+
                     GameObject inst = Instantiate(prefab, groundedPos, Quaternion.Euler(0f, planned.YawDegrees, 0f), lootRoot);
                     inst.name = $"Container_{planned.SlotId}_{planned.VisualKind}";
 
                     if (TryComputeEnabledRendererBounds(inst, out Bounds containerBounds))
                     {
                         inst.transform.position += new Vector3(0f, (groundedPos.y + 0.002f) - containerBounds.min.y, 0f);
+                    }
+
+                    Physics.SyncTransforms();
+                    if (!HasAccessiblePlayerStanceForLootTarget(inst.transform, 2.8f))
+                    {
+                        Destroy(inst);
+                        continue;
                     }
 
                     LootContainerInteractable lci = inst.GetComponent<LootContainerInteractable>();
@@ -1230,6 +1249,14 @@ namespace ZSE.Game.Runtime
                     lootRoot);
                 if (itemLci != null)
                 {
+                    Physics.SyncTransforms();
+                    if (!HasAccessiblePlayerStanceForLootTarget(itemLci.transform, 2.8f))
+                    {
+                        coordinator.NotifyWorldSeedLootCollected(itemLci);
+                        Destroy(itemLci.gameObject);
+                        continue;
+                    }
+
                     spawnedCount++;
                 }
             }
@@ -2048,6 +2075,216 @@ namespace ZSE.Game.Runtime
             }
 
             return foundHit ? bestY : anchorPos.y;
+        }
+
+        private bool IsBlockedByActiveOutpostDressing(Vector3 groundedPos, Vector3? activeOutpostChestPos)
+        {
+            if (activeOutpostChestPos.HasValue)
+            {
+                Vector3 chestPos = activeOutpostChestPos.Value;
+                if (Mathf.Abs(groundedPos.y - chestPos.y) < 1.85f)
+                {
+                    float dx = groundedPos.x - chestPos.x;
+                    float dz = groundedPos.z - chestPos.z;
+                    if ((dx * dx) + (dz * dz) < (2.35f * 2.35f))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            Transform outpostDressing = transform.Find("OutpostDressing");
+            if (outpostDressing == null)
+            {
+                return false;
+            }
+
+            int hitCount = Physics.OverlapSphereNonAlloc(
+                groundedPos + Vector3.up * 0.55f,
+                0.78f,
+                _lootOverlapHits,
+                Physics.DefaultRaycastLayers,
+                QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < hitCount; i++)
+            {
+                Collider col = _lootOverlapHits[i];
+                if (col == null || col.isTrigger)
+                {
+                    continue;
+                }
+
+                if (col.transform == outpostDressing || col.transform.IsChildOf(outpostDressing))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private bool HasAccessiblePlayerStanceForLootTarget(Transform target, float interactRange)
+        {
+            if (target == null)
+            {
+                return false;
+            }
+
+            Vector3 targetPos = target.position;
+            float bottomY = targetPos.y;
+            Vector3 aimPoint = targetPos + Vector3.up * 0.40f;
+            if (TryComputeEnabledRendererBounds(target.gameObject, out Bounds vb))
+            {
+                bottomY = vb.min.y;
+                aimPoint = vb.center;
+            }
+
+            float radiusA = Mathf.Clamp(interactRange * 0.62f, 0.85f, 1.65f);
+            float radiusB = Mathf.Clamp(interactRange * 0.40f, 0.68f, 1.05f);
+            const float capsuleRadius = 0.36f;
+            const float capsuleHeight = 1.75f;
+            const float footClearance = 0.32f;
+
+            for (int ri = 0; ri < 2; ri++)
+            {
+                float dist = ri == 0 ? radiusA : radiusB;
+                for (int k = 0; k < 8; k++)
+                {
+                    float ang = k * (Mathf.PI * 0.25f);
+                    Vector3 candXZ = targetPos + new Vector3(Mathf.Cos(ang) * dist, 0f, Mathf.Sin(ang) * dist);
+                    Vector3 rayOrigin = candXZ + Vector3.up * 1.4f;
+                    int groundHits = Physics.RaycastNonAlloc(
+                        rayOrigin,
+                        Vector3.down,
+                        _lootGroundHits,
+                        3.2f,
+                        Physics.DefaultRaycastLayers,
+                        QueryTriggerInteraction.Ignore);
+
+                    bool foundGround = false;
+                    float bestGroundY = float.MinValue;
+                    for (int gi = 0; gi < groundHits; gi++)
+                    {
+                        Collider col = _lootGroundHits[gi].collider;
+                        if (col == null || col.isTrigger || col is CharacterController)
+                        {
+                            continue;
+                        }
+
+                        if (col.transform == target || col.transform.IsChildOf(target))
+                        {
+                            continue;
+                        }
+
+                        if (col.GetComponentInParent<ZombieEnemyController>() != null ||
+                            col.GetComponentInParent<RaiderEnemyController>() != null ||
+                            col.GetComponentInParent<ThirdPersonCapsuleController>() != null)
+                        {
+                            continue;
+                        }
+
+                        float hy = _lootGroundHits[gi].point.y;
+                        if (hy > bestGroundY)
+                        {
+                            bestGroundY = hy;
+                            foundGround = true;
+                        }
+                    }
+
+                    if (!foundGround || Mathf.Abs(bestGroundY - bottomY) > 1.2f)
+                    {
+                        continue;
+                    }
+
+                    Vector3 footPos = new Vector3(candXZ.x, bestGroundY, candXZ.z);
+                    Vector3 p0 = footPos + Vector3.up * (capsuleRadius + footClearance);
+                    Vector3 p1 = footPos + Vector3.up * Mathf.Max(capsuleRadius + footClearance + 0.05f, capsuleHeight - capsuleRadius);
+                    int overlapCount = Physics.OverlapCapsuleNonAlloc(
+                        p0,
+                        p1,
+                        capsuleRadius,
+                        _lootOverlapHits,
+                        Physics.DefaultRaycastLayers,
+                        QueryTriggerInteraction.Ignore);
+
+                    bool blockedCapsule = false;
+                    for (int oi = 0; oi < overlapCount; oi++)
+                    {
+                        Collider col = _lootOverlapHits[oi];
+                        if (col == null || col.isTrigger || col is TerrainCollider || col is CharacterController)
+                        {
+                            continue;
+                        }
+
+                        if (col.transform == target || col.transform.IsChildOf(target))
+                        {
+                            continue;
+                        }
+
+                        if (col.GetComponentInParent<ZombieEnemyController>() != null ||
+                            col.GetComponentInParent<RaiderEnemyController>() != null ||
+                            col.GetComponentInParent<ThirdPersonCapsuleController>() != null)
+                        {
+                            continue;
+                        }
+
+                        blockedCapsule = true;
+                        break;
+                    }
+
+                    if (blockedCapsule)
+                    {
+                        continue;
+                    }
+
+                    Vector3 eyePos = footPos + Vector3.up * 1.1f;
+                    Vector3 delta = aimPoint - eyePos;
+                    float segLen = delta.magnitude;
+                    if (segLen <= 0.05f)
+                    {
+                        return true;
+                    }
+
+                    int losHits = Physics.RaycastNonAlloc(
+                        eyePos,
+                        delta / segLen,
+                        _clearanceRayHits,
+                        segLen - 0.1f,
+                        Physics.DefaultRaycastLayers,
+                        QueryTriggerInteraction.Ignore);
+
+                    bool blockedRay = false;
+                    for (int li = 0; li < losHits; li++)
+                    {
+                        Collider col = _clearanceRayHits[li].collider;
+                        if (col == null || col.isTrigger || col is CharacterController)
+                        {
+                            continue;
+                        }
+
+                        if (col.transform == target || col.transform.IsChildOf(target))
+                        {
+                            continue;
+                        }
+
+                        if (col.GetComponentInParent<ZombieEnemyController>() != null ||
+                            col.GetComponentInParent<RaiderEnemyController>() != null ||
+                            col.GetComponentInParent<ThirdPersonCapsuleController>() != null)
+                        {
+                            continue;
+                        }
+
+                        blockedRay = true;
+                        break;
+                    }
+
+                    if (!blockedRay)
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
         }
 
         public void ClearSeededWorldLoot(RaidGameCoordinator coordinator = null)

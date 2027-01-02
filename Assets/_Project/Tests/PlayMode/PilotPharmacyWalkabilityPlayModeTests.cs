@@ -100,7 +100,8 @@ namespace ZSE.Tests.PlayMode
             {
                 MapLootCandidateSlot cs = worldRt.CandidateLootSlots[i];
                 if (cs.IsOutdoorCurated) continue;
-                if (string.Equals(cs.BuildingId, "building_linden_apotheke", System.StringComparison.OrdinalIgnoreCase) &&
+                if (cs.BuildingId != null &&
+                    cs.BuildingId.IndexOf("linden_apotheke", System.StringComparison.OrdinalIgnoreCase) >= 0 &&
                     cs.WorldPosition.y > groundY + 2.5f)
                 {
                     upperSlot = cs;
