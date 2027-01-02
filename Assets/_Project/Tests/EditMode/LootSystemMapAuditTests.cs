@@ -345,7 +345,7 @@ namespace ZSE.Tests.EditMode
                 GameObject[] roots = _scene.GetRootGameObjects();
                 for (int ri = 0; ri < roots.Length; ri++)
                 {
-                    Component[] monos = roots[ri].GetComponentsInChildren<MonoBehaviour>(includeInactive: true);
+                    MonoBehaviour[] monos = roots[ri].GetComponentsInChildren<MonoBehaviour>(includeInactive: true);
                     for (int mi = 0; mi < monos.Length; mi++)
                     {
                         MonoBehaviour mb = monos[mi];

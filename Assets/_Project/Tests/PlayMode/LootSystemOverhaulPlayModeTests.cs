@@ -51,8 +51,8 @@ namespace ZSE.Tests.PlayMode
 
             _cleanupObjects.Clear();
 
-            Cursor.lockState = CursorLockMode.None;
-            Cursor.visible = true;
+            UnityEngine.Cursor.lockState = CursorLockMode.None;
+            UnityEngine.Cursor.visible = true;
 
             if (!string.IsNullOrEmpty(_tempSaveDir) && Directory.Exists(_tempSaveDir))
             {

@@ -287,7 +287,7 @@ namespace ZSE.Game.Runtime
                 }
             }
 
-            PanelRenderer[] renderers = FindObjectsByType<PanelRenderer>(FindObjectsSortMode.None);
+            PanelRenderer[] renderers = FindObjectsByType<PanelRenderer>(FindObjectsInactive.Exclude);
             for (int i = 0; i < renderers.Length; i++)
             {
                 if (renderers[i] != null && renderers[i] != _panelRenderer && renderers[i].panelSettings != null)
