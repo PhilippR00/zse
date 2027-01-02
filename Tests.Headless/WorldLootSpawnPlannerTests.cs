@@ -558,18 +558,52 @@ namespace ZSE.Tests.Headless
             };
 
             var seenLooseItemIds = new HashSet<string>(StringComparer.Ordinal);
-            var seenCrateItemIds = new HashSet<string>(StringComparer.Ordinal);
-
-            for (int seed = 1; seed <= 250; seed++)
+            var seenContainerItemIds = new HashSet<string>(StringComparer.Ordinal);
+            string[] allSectors =
             {
-                WorldLootPlanResult plan = WorldLootSpawnPlanner.Plan(seed, 600f, crates, loose);
+                "sector_01_lindenstrasse",
+                "sector_02_altstadt",
+                "sector_03_klaerwerk",
+                "sector_04_klinik",
+                "sector_05_bahnhof",
+                "sector_06_chemiepark"
+            };
+
+            // Add POI-typed loose anchors + medical container slots so realistic class/sector gating
+            // covers all 41 regular items without leaking firearms/mods/antidote into homes.
+            var overhaulLoose = new List<WorldLooseItemAnchorSpec>(loose);
+            int nextAnchorId = 5000;
+            overhaulLoose.Add(new WorldLooseItemAnchorSpec(nextAnchorId++, LooseItemZoneKind.HouseFloor, new SimVector3(110f, 0f, 110f), 0f, "building_wachposten_so", 3, LootBuildingClass.SecurityMilitaryPoi));
+            overhaulLoose.Add(new WorldLooseItemAnchorSpec(nextAnchorId++, LooseItemZoneKind.HouseCounter, new SimVector3(114f, 0.9f, 110f), 0f, "building_wachposten_so", 3, LootBuildingClass.SecurityMilitaryPoi));
+            overhaulLoose.Add(new WorldLooseItemAnchorSpec(nextAnchorId++, LooseItemZoneKind.HouseFloor, new SimVector3(118f, 0f, 110f), 0f, "building_munitionsdepot", 3, LootBuildingClass.SecurityMilitaryPoi));
+            overhaulLoose.Add(new WorldLooseItemAnchorSpec(nextAnchorId++, LooseItemZoneKind.HouseCounter, new SimVector3(122f, 0.9f, 110f), 0f, "building_checkpoint_kommando", 3, LootBuildingClass.SecurityMilitaryPoi));
+            overhaulLoose.Add(new WorldLooseItemAnchorSpec(nextAnchorId++, LooseItemZoneKind.HouseFloor, new SimVector3(210f, 0f, 110f), 0f, "building_kfz_werkstatt", 2, LootBuildingClass.WorkshopIndustrialPoi));
+            overhaulLoose.Add(new WorldLooseItemAnchorSpec(nextAnchorId++, LooseItemZoneKind.HouseFloor, new SimVector3(310f, 0f, 110f), 0f, "building_linden_apotheke", 2, LootBuildingClass.MedicalPoi));
+            overhaulLoose.Add(new WorldLooseItemAnchorSpec(nextAnchorId++, LooseItemZoneKind.HouseCounter, new SimVector3(314f, 0.9f, 110f), 0f, "building_nahkauf_markt", 1, LootBuildingClass.RetailCivilPoi));
+
+            var medSlots = new List<LootCandidateSlotSpec>
+            {
+                new LootCandidateSlotSpec(1, "building_klinik_apotheke", LootBuildingClass.MedicalPoi, LootRoomType.PharmacyLab, new SimVector3(10f, 0f, 10f), 0f, 1.5f, 1.0f, LootCandidateSlotSpec.BitFor(LootContainerVisualKind.MedCooler))
+            };
+
+            var overhaulCfg = new WorldLootPlanConfig
+            {
+                MinLooseItems = 60,
+                MaxLooseItems = 70,
+                MaxLooseItemsPerBuilding = 4
+            };
+
+            for (int seed = 1; seed <= 600; seed++)
+            {
+                string sectorId = allSectors[seed % allSectors.Length];
+                WorldLootPlanResult plan = WorldLootSpawnPlanner.Plan(seed, 600f, crates, overhaulLoose, overhaulCfg, isNight: seed % 2 == 0, sectorId: sectorId);
 
                 for (int i = 0; i < plan.OutdoorCrates.Count; i++)
                 {
                     PlannedWorldCrateSpawn c = plan.OutdoorCrates[i];
                     Assert.That(itemsCfg.TryGetItem(c.ItemId, out ItemDefinition def), Is.True, $"Unknown crate item '{c.ItemId}'");
                     Assert.That(c.Quantity, Is.InRange(1, def.MaxStack), $"Crate quantity out of stack bounds for '{c.ItemId}'");
-                    seenCrateItemIds.Add(c.ItemId);
+                    seenContainerItemIds.Add(c.ItemId);
 
                     if (c.IsSecretHighTier)
                     {
@@ -587,7 +621,17 @@ namespace ZSE.Tests.Headless
                     PlannedLooseItemSpawn l = plan.LooseItems[i];
                     Assert.That(itemsCfg.TryGetItem(l.ItemId, out ItemDefinition def), Is.True, $"Unknown loose item '{l.ItemId}'");
                     Assert.That(l.Quantity, Is.InRange(1, def.MaxStack), $"Loose quantity out of stack bounds for '{l.ItemId}'");
+                    Assert.That(l.ItemId, Is.Not.EqualTo("med_antidote"), "med_antidote must only spawn in medical containers, never as loose floor loot.");
                     seenLooseItemIds.Add(l.ItemId);
+                }
+
+                List<PlannedContainerSpawn> medPlanned = RaidLootContainerPlanner.PlanContainers(seed, "sector_04_klinik", isNight: true, medSlots);
+                for (int i = 0; i < medPlanned.Count; i++)
+                {
+                    for (int j = 0; j < medPlanned[i].Items.Count; j++)
+                    {
+                        seenContainerItemIds.Add(medPlanned[i].Items[j].ItemId);
+                    }
                 }
             }
 
@@ -597,11 +641,20 @@ namespace ZSE.Tests.Headless
                 {
                     Assert.That(seenLooseItemIds.Contains(entry.Key), Is.False,
                         $"Raid-only item '{entry.Key}' must never spawn as random loose world loot.");
+                    Assert.That(seenContainerItemIds.Contains(entry.Key), Is.False,
+                        $"Raid-only item '{entry.Key}' must never spawn in loot containers.");
+                    continue;
+                }
+
+                if (string.Equals(entry.Key, "med_antidote", StringComparison.Ordinal))
+                {
+                    Assert.That(seenContainerItemIds.Contains(entry.Key), Is.True,
+                        "med_antidote must remain obtainable via medical MedCooler containers.");
                     continue;
                 }
 
                 Assert.That(seenLooseItemIds.Contains(entry.Key), Is.True,
-                    $"Item '{entry.Key}' never appeared in loose item spawns across 250 seeds.");
+                    $"Item '{entry.Key}' never appeared in loose item spawns across 300 multi-sector seeds.");
             }
         }
     }

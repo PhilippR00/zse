@@ -376,21 +376,69 @@ namespace ZSE.Tests.PlayMode
 
         private static void AssertSceneHasFullSurvivalLootPool(string sceneLabel)
         {
-            LootContainerInteractable[] crates = UnityEngine.Object.FindObjectsByType<LootContainerInteractable>(FindObjectsInactive.Include);
-            var itemIds = new HashSet<string>(StringComparer.Ordinal);
-            for (int i = 0; i < crates.Length; i++)
+            LargeMapWorldRuntime runtime = UnityEngine.Object.FindAnyObjectByType<LargeMapWorldRuntime>();
+            Assert.That(runtime, Is.Not.Null, $"{sceneLabel} missing LargeMapWorldRuntime.");
+            Assert.That(runtime.CandidateLootSlots.Count, Is.GreaterThanOrEqualTo(60),
+                $"{sceneLabel} expected >= 60 CandidateLootSlots.");
+
+            var candidateSpecs = new List<LootCandidateSlotSpec>(runtime.CandidateLootSlots.Count);
+            for (int i = 0; i < runtime.CandidateLootSlots.Count; i++)
             {
-                if (crates[i] != null && !string.IsNullOrWhiteSpace(crates[i].ItemId))
-                {
-                    itemIds.Add(crates[i].ItemId);
-                }
+                MapLootCandidateSlot s = runtime.CandidateLootSlots[i];
+                if (s.SlotId <= 0) continue;
+                candidateSpecs.Add(new LootCandidateSlotSpec(
+                    s.SlotId,
+                    s.BuildingId ?? string.Empty,
+                    (LootBuildingClass)s.BuildingClass,
+                    (LootRoomType)s.RoomType,
+                    new SimVector3(s.WorldPosition.x, s.WorldPosition.y, s.WorldPosition.z),
+                    s.YawDegrees,
+                    s.MaxFootprintWidth > 0f ? s.MaxFootprintWidth : 1.5f,
+                    s.MaxFootprintDepth > 0f ? s.MaxFootprintDepth : 1.0f,
+                    s.AllowedVisualKindsMask,
+                    s.IsOutdoorCurated,
+                    s.DisplayContextLabel ?? string.Empty,
+                    s.AllowPrivateSafe));
             }
 
-            Assert.That(itemIds.Contains("med_bandage"), Is.True, $"{sceneLabel} missing med_bandage loot crates.");
-            Assert.That(itemIds.Contains("loot_med_kit"), Is.True, $"{sceneLabel} missing loot_med_kit loot crates.");
-            Assert.That(itemIds.Contains("loot_canned_food"), Is.True, $"{sceneLabel} missing loot_canned_food loot crates.");
-            Assert.That(itemIds.Contains("loot_water_bottle"), Is.True, $"{sceneLabel} missing loot_water_bottle loot crates.");
-            Assert.That(itemIds.Contains("med_antidote"), Is.True, $"{sceneLabel} missing med_antidote loot crates.");
+            LootSystemConfig lootCfg = runtime.LoadLootSystemConfig();
+            var itemIds = new HashSet<string>(StringComparer.Ordinal);
+            int antidoteSeeds = 0;
+            const int SeedCount = 200;
+
+            for (int s = 0; s < SeedCount; s++)
+            {
+                int seed = 4000 + (s * 17);
+                bool hasAntidote = false;
+                List<PlannedContainerSpawn> planned = RaidLootContainerPlanner.PlanContainers(
+                    seed, runtime.SectorId, isNight: (s % 2) == 1, candidateSpecs, lootCfg);
+                for (int i = 0; i < planned.Count; i++)
+                {
+                    if (planned[i].Items == null) continue;
+                    for (int j = 0; j < planned[i].Items.Count; j++)
+                    {
+                        string id = planned[i].Items[j].ItemId;
+                        if (!string.IsNullOrWhiteSpace(id))
+                        {
+                            itemIds.Add(id);
+                            if (string.Equals(id, "med_antidote", StringComparison.Ordinal))
+                            {
+                                hasAntidote = true;
+                            }
+                        }
+                    }
+                }
+
+                if (hasAntidote) antidoteSeeds++;
+            }
+
+            Assert.That(itemIds.Contains("med_bandage"), Is.True, $"{sceneLabel} missing med_bandage across {SeedCount} seeds.");
+            Assert.That(itemIds.Contains("loot_med_kit"), Is.True, $"{sceneLabel} missing loot_med_kit across {SeedCount} seeds.");
+            Assert.That(itemIds.Contains("loot_canned_food"), Is.True, $"{sceneLabel} missing loot_canned_food across {SeedCount} seeds.");
+            Assert.That(itemIds.Contains("loot_water_bottle"), Is.True, $"{sceneLabel} missing loot_water_bottle across {SeedCount} seeds.");
+            Assert.That(itemIds.Contains("med_antidote"), Is.True, $"{sceneLabel} missing med_antidote across {SeedCount} seeds.");
+            Assert.That(antidoteSeeds, Is.LessThan(SeedCount),
+                $"{sceneLabel}: med_antidote must NOT be 100% guaranteed every raid (got {antidoteSeeds}/{SeedCount}).");
         }
 
         private static void ClickButton(Button button)

@@ -459,6 +459,11 @@ namespace ZSE.Game.Runtime
 
         private void HandleAttackResolved(AttackAttemptResult result, bool hitTarget, bool killedTarget)
         {
+            if (_lootSearchSession.IsActive)
+            {
+                _weaponActionSinceLastSearchTick = true;
+            }
+
             if (hitTarget && _raidHud != null)
             {
                 bool isHeadshot = _combatBridge != null && _combatBridge.LastHitZone == CombatHitZone.Head;
@@ -472,6 +477,9 @@ namespace ZSE.Game.Runtime
             {
                 return;
             }
+
+            CancelActiveLootSearch(silent: true);
+            CloseLootContainerPopup();
 
             if (_participantSystem != null && !_participantSystem.IsSoloSession)
             {
@@ -537,6 +545,7 @@ namespace ZSE.Game.Runtime
             DetachFireModeSubscription();
             DetachItemUseCancelSubscription();
             DetachGameSettingsSubscription();
+            DetachLootContainerOverlaySubscription();
             if (_worldDropPouchBodyMaterial != null)
             {
                 Destroy(_worldDropPouchBodyMaterial);
@@ -568,6 +577,11 @@ namespace ZSE.Game.Runtime
 
         private void HandleWeaponStateChanged()
         {
+            if (_lootSearchSession.IsActive)
+            {
+                _weaponActionSinceLastSearchTick = true;
+            }
+
             EnsureFireModeSubscription();
             SyncTacticalLightToAtmosphere();
             RefreshRaidHud();
@@ -1087,6 +1101,8 @@ namespace ZSE.Game.Runtime
                 _clientLocalIsUsingItem = false;
                 _directionalDamageTracker.Clear();
                 DetachFireModeSubscription();
+                CancelActiveLootSearch(silent: true);
+                CloseLootContainerPopup();
                 SetInventoryOverlayOpen(false);
                 SetOptionsModalOpen(false);
             }
@@ -1269,20 +1285,32 @@ namespace ZSE.Game.Runtime
                         LootContainerInteractable near = FindNearestAvailableLoot(hostBodyPos, hostEyePos, _playerController.transform);
                         if (near != null)
                         {
-                            if (near != _lastPromptContainer)
+                            if (near.IsSearchableContainer)
                             {
-                                _lastPromptContainer = near;
-                                _cachedContainerPrompt = near.DestroyOnLoot
-                                    ? $"[E] Aufheben: {near.ContainerLabel}"
-                                    : $"[E] Durchsuchen: {near.ContainerLabel}";
+                                _lastPromptContainer = null;
+                                _cachedContainerPrompt = string.Empty;
+                                prompt = near.FormatInteractionPrompt();
                             }
+                            else
+                            {
+                                if (near != _lastPromptContainer)
+                                {
+                                    _lastPromptContainer = near;
+                                    _cachedContainerPrompt = near.FormatInteractionPrompt();
+                                }
 
-                            prompt = _cachedContainerPrompt;
+                                prompt = _cachedContainerPrompt;
+                            }
                         }
                         else
                         {
+                            LootContainerInteractable emptyContainer = FindNearestEmptySearchedContainer(hostBodyPos, hostEyePos, _playerController.transform);
                             _lastPromptContainer = null;
                             _cachedContainerPrompt = string.Empty;
+                            if (emptyContainer != null)
+                            {
+                                prompt = emptyContainer.FormatInteractionPrompt();
+                            }
                         }
                     }
                 }
@@ -1822,9 +1850,15 @@ namespace ZSE.Game.Runtime
                     LootContainerInteractable nearDrop = FindNearestAvailableLoot(clientBodyPos, clientEyePos, _playerController.transform);
                     if (nearDrop != null)
                     {
-                        clientPrompt = nearDrop.DestroyOnLoot
-                            ? $"[E] Aufheben: {nearDrop.ContainerLabel}"
-                            : $"[E] Durchsuchen: {nearDrop.ContainerLabel}";
+                        clientPrompt = nearDrop.FormatInteractionPrompt();
+                    }
+                    else
+                    {
+                        LootContainerInteractable emptyContainer = FindNearestEmptySearchedContainer(clientBodyPos, clientEyePos, _playerController.transform);
+                        if (emptyContainer != null)
+                        {
+                            clientPrompt = emptyContainer.FormatInteractionPrompt();
+                        }
                     }
                 }
             }

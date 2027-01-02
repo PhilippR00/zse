@@ -70,15 +70,19 @@ namespace ZSE.Tests.PlayMode
             CoopRaidParticipantState hostClientState = ctx.HostCoordinator.ParticipantSystem.GetParticipant(clientId);
             Assert.That(hostClientState, Is.Not.Null);
 
-            // 1. Deterministic container ordering across Host & Client
+            // 1. Deterministic container ordering & seed-based searchable container pool across Host & Client
             ctx.ClientCoord.RefreshSceneCaches();
-            Assert.That(ctx.HostCoordinator.LootContainers.Count, Is.GreaterThan(0));
             Assert.That(ctx.ClientCoord.LootContainers.Count, Is.EqualTo(ctx.HostCoordinator.LootContainers.Count));
             for (int i = 0; i < ctx.HostCoordinator.LootContainers.Count; i++)
             {
                 Assert.That(ctx.ClientCoord.LootContainers[i], Is.SameAs(ctx.HostCoordinator.LootContainers[i]),
                     $"BUG-057: Loot container index {i} must match deterministically across Host and Client.");
             }
+            Assert.That(ctx.HostCoordinator.LargeMapRuntime, Is.Not.Null, "Map01 must have LargeMapWorldRuntime.");
+            Assert.That(ctx.HostCoordinator.LargeMapRuntime.CandidateLootSlots.Count, Is.GreaterThanOrEqualTo(60),
+                "Map01 must expose >= 60 CandidateLootSlots for deterministic raid container spawning.");
+            Assert.That(ctx.HostCoordinator.ActiveSearchableContainers.Count, Is.GreaterThan(0),
+                "BUG-057: Host must materialize searchable loot containers from CandidateLootSlots.");
 
             // 2. Issue #112 weight-based list rules: Backpack has no cell limit, while Secure Container caps at 3 entries.
             Assert.That(hostClientState.Loadout.BackpackGrid.IsUnlimitedList, Is.True);

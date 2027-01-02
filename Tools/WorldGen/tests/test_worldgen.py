@@ -758,8 +758,15 @@ class TestWorldGenPipeline(unittest.TestCase):
             "Prop_GardenGate_Hedge_Open_4m.fbx",
         ):
             self.assertIn(gate_fbx, script_exports.get("build_garden_and_fences.py", set()))
-        self.assertEqual(len(script_exports.get("build_loot_containers.py", set())), 21)
+        self.assertEqual(len(script_exports.get("build_loot_containers.py", set())), 25)
         self.assertIn("Prop_Loot_FilingCabinet.fbx", script_exports.get("build_loot_containers.py", set()))
+        for new_loot_fbx in (
+            "Prop_Loot_Fridge.fbx",
+            "Prop_Loot_Dresser.fbx",
+            "Prop_Loot_WoodShelf.fbx",
+            "Prop_Loot_DuffelBag.fbx",
+        ):
+            self.assertIn(new_loot_fbx, script_exports.get("build_loot_containers.py", set()))
         self.assertEqual(len(script_exports.get("build_gameplay_props.py", set())), 13)
         for raider_fbx in (
             "Prop_Raider_LootBag.fbx",

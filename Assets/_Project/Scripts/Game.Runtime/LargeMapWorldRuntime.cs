@@ -61,6 +61,24 @@ namespace ZSE.Game.Runtime
         public float YawDegrees;
         public string BuildingId;
         public int SectorRiskTier;
+        public int BuildingClass;
+    }
+
+    [Serializable]
+    public struct MapLootCandidateSlot
+    {
+        public int SlotId;
+        public string BuildingId;
+        public int BuildingClass;          // (int)LootBuildingClass
+        public int RoomType;               // (int)LootRoomType
+        public Vector3 WorldPosition;
+        public float YawDegrees;
+        public float MaxFootprintWidth;
+        public float MaxFootprintDepth;
+        public uint AllowedVisualKindsMask; // 0 = auto from LootSystemConfig
+        public bool IsOutdoorCurated;
+        public bool AllowPrivateSafe;
+        public string DisplayContextLabel;
     }
 
     /// <summary>
@@ -107,6 +125,9 @@ namespace ZSE.Game.Runtime
         [SerializeField] private bool _disableOutdoorLooseScatter;
         [SerializeField] private List<OutdoorLootCrateAnchor> _outdoorCrateAnchors = new List<OutdoorLootCrateAnchor>();
         [SerializeField] private List<LooseWorldItemAnchor> _looseItemAnchors = new List<LooseWorldItemAnchor>();
+        [SerializeField] private List<MapLootCandidateSlot> _lootCandidateSlots = new List<MapLootCandidateSlot>();
+        [SerializeField] private GameObject[] _lootContainerPrefabs = new GameObject[25];
+        [SerializeField] private TextAsset _lootSystemConfigJson;
         [SerializeField] private GameObject _supplyCratePrefab;
         [SerializeField] private GameObject _medCratePrefab;
         [SerializeField] private GameObject _techCratePrefab;
@@ -169,6 +190,8 @@ namespace ZSE.Game.Runtime
         private readonly bool[] _resourcesFallbackAttempted = new bool[VariantPoolCount];
         private readonly GameObject[] _baseResourcesFallbackPrefabs = new GameObject[2];
         private readonly bool[] _baseResourcesFallbackAttempted = new bool[2];
+        private readonly GameObject[] _lootContainerResourcesCache = new GameObject[25];
+        private readonly bool[] _lootContainerResourcesAttempted = new bool[25];
         private readonly List<ZombieEnemyController> _activeOutdoorRoamers = new List<ZombieEnemyController>(48);
         private readonly List<ZombieEnemyController> _activeWanderingHordeZombies = new List<ZombieEnemyController>(64);
         private readonly List<ZombieEnemyController> _activeExfilGuardZombies = new List<ZombieEnemyController>(48);
@@ -271,6 +294,8 @@ namespace ZSE.Game.Runtime
         public IReadOnlyList<LargeMapSpawnPoint> PlayerSpawns => _playerSpawns;
         public IReadOnlyList<OutdoorLootCrateAnchor> OutdoorCrateAnchors => _outdoorCrateAnchors;
         public IReadOnlyList<LooseWorldItemAnchor> LooseItemAnchors => _looseItemAnchors;
+        public IReadOnlyList<MapLootCandidateSlot> CandidateLootSlots => _lootCandidateSlots;
+        public int ActiveSearchableContainerCount { get; private set; }
         public bool SpawnOutdoorCrates => _spawnOutdoorCrates;
         public bool OutdoorLooseScatterEnabled => !_disableOutdoorLooseScatter;
         public int ActiveWorldLootSeed { get; private set; }
@@ -949,9 +974,10 @@ namespace ZSE.Game.Runtime
             ClearSeededWorldLoot(coordinator);
             _resolvedLooseGroundY.Clear();
 
+            int candidateCount = _lootCandidateSlots != null ? _lootCandidateSlots.Count : 0;
             int crateAnchorCount = _spawnOutdoorCrates && _outdoorCrateAnchors != null ? _outdoorCrateAnchors.Count : 0;
             int looseAnchorCount = _looseItemAnchors != null ? _looseItemAnchors.Count : 0;
-            if (crateAnchorCount == 0 && looseAnchorCount == 0)
+            if (candidateCount == 0 && crateAnchorCount == 0 && looseAnchorCount == 0)
             {
                 return 0;
             }
@@ -959,6 +985,104 @@ namespace ZSE.Game.Runtime
             Physics.SyncTransforms();
             RefreshPoiObstacleCache();
             RefreshExfilPositionCache();
+
+            LootSystemConfig lootConfig = LoadLootSystemConfig();
+            Transform lootRoot = GetOrCreateWorldLootContainer();
+            ItemsAndLoadoutsConfig itemsCfg = coordinator.Session != null
+                ? coordinator.Session.Config
+                : ItemsAndLoadoutsConfig.Default();
+
+            bool isNightLoot = explicitIsNight ?? (coordinator.Atmosphere != null ? coordinator.Atmosphere.IsNight : IsCurrentRaidNight);
+            if (explicitIsNight.HasValue)
+            {
+                IsCurrentRaidNight = explicitIsNight.Value;
+                _lastAppliedIsNight = explicitIsNight.Value;
+            }
+            ActiveWorldLootIsNight = isNightLoot;
+
+            int spawnedCount = 0;
+
+            // 1. Dynamic searchable container materialization from curated MapLootCandidateSlot pool.
+            if (candidateCount > 0)
+            {
+                var candidateSpecs = new List<LootCandidateSlotSpec>(candidateCount);
+                for (int i = 0; i < candidateCount; i++)
+                {
+                    MapLootCandidateSlot s = _lootCandidateSlots[i];
+                    if (s.SlotId <= 0)
+                    {
+                        continue;
+                    }
+
+                    LootBuildingClass bClass = Enum.IsDefined(typeof(LootBuildingClass), s.BuildingClass)
+                        ? (LootBuildingClass)s.BuildingClass
+                        : LootBuildingClass.Residential;
+                    LootRoomType rType = Enum.IsDefined(typeof(LootRoomType), s.RoomType)
+                        ? (LootRoomType)s.RoomType
+                        : LootRoomType.Unknown;
+
+                    candidateSpecs.Add(new LootCandidateSlotSpec(
+                        s.SlotId,
+                        s.BuildingId ?? string.Empty,
+                        bClass,
+                        rType,
+                        new SimVector3(s.WorldPosition.x, s.WorldPosition.y, s.WorldPosition.z),
+                        s.YawDegrees,
+                        s.MaxFootprintWidth > 0f ? s.MaxFootprintWidth : 1.5f,
+                        s.MaxFootprintDepth > 0f ? s.MaxFootprintDepth : 1.0f,
+                        s.AllowedVisualKindsMask,
+                        s.IsOutdoorCurated,
+                        s.DisplayContextLabel ?? string.Empty,
+                        s.AllowPrivateSafe));
+                }
+
+                List<PlannedContainerSpawn> plannedContainers = RaidLootContainerPlanner.PlanContainers(
+                    seed,
+                    _sectorId,
+                    isNightLoot,
+                    candidateSpecs,
+                    lootConfig);
+
+                for (int i = 0; i < plannedContainers.Count; i++)
+                {
+                    PlannedContainerSpawn planned = plannedContainers[i];
+                    GameObject prefab = ResolveLootContainerPrefab(planned.VisualKind);
+                    if (prefab == null)
+                    {
+                        Debug.LogWarning($"[ZSE] Missing loot container prefab for {planned.VisualKind} (slot {planned.SlotId}); skipping spawn (no primitive fallback).");
+                        continue;
+                    }
+
+                    Vector3 rawPos = new Vector3(planned.Position.X, planned.Position.Y, planned.Position.Z);
+                    float groundY = ResolveContainerGroundY(rawPos, planned.IsOutdoorCurated);
+                    Vector3 groundedPos = new Vector3(rawPos.x, groundY, rawPos.z);
+
+                    GameObject inst = Instantiate(prefab, groundedPos, Quaternion.Euler(0f, planned.YawDegrees, 0f), lootRoot);
+                    inst.name = $"Container_{planned.SlotId}_{planned.VisualKind}";
+
+                    if (TryComputeEnabledRendererBounds(inst, out Bounds containerBounds))
+                    {
+                        inst.transform.position += new Vector3(0f, (groundedPos.y + 0.002f) - containerBounds.min.y, 0f);
+                    }
+
+                    LootContainerInteractable lci = inst.GetComponent<LootContainerInteractable>();
+                    if (lci == null)
+                    {
+                        lci = inst.AddComponent<LootContainerInteractable>();
+                    }
+
+                    Renderer highlight = lci.HighlightRenderer != null ? lci.HighlightRenderer : FindFirstEnabledRenderer(inst);
+                    lci.ConfigureSeededContainer(planned, highlight);
+                    coordinator.RegisterSeededSearchableContainer(lci);
+                    ActiveSearchableContainerCount++;
+                    spawnedCount++;
+                }
+            }
+
+            if (crateAnchorCount == 0 && looseAnchorCount == 0)
+            {
+                return spawnedCount;
+            }
 
             var crateSpecs = new List<WorldLootCrateAnchorSpec>(crateAnchorCount);
             if (_spawnOutdoorCrates && _outdoorCrateAnchors != null)
@@ -986,13 +1110,17 @@ namespace ZSE.Game.Runtime
                 var zoneKind = Enum.IsDefined(typeof(LooseItemZoneKind), a.ZoneKind)
                     ? (LooseItemZoneKind)a.ZoneKind
                     : LooseItemZoneKind.OutdoorRoadside;
+                var bClass = Enum.IsDefined(typeof(LootBuildingClass), a.BuildingClass)
+                    ? (LootBuildingClass)a.BuildingClass
+                    : LootBuildingClass.Residential;
                 looseSpecs.Add(new WorldLooseItemAnchorSpec(
                     a.AnchorId,
                     zoneKind,
                     new SimVector3(a.Position.x, a.Position.y, a.Position.z),
                     a.YawDegrees,
                     a.BuildingId ?? string.Empty,
-                    Math.Max(1, a.SectorRiskTier)));
+                    Math.Max(1, a.SectorRiskTier),
+                    bClass));
             }
 
             var planConfig = new WorldLootPlanConfig
@@ -1004,13 +1132,6 @@ namespace ZSE.Game.Runtime
                 EnableOutdoorRandomScatter = !_disableOutdoorLooseScatter
             };
 
-            bool isNightLoot = explicitIsNight ?? (coordinator.Atmosphere != null ? coordinator.Atmosphere.IsNight : IsCurrentRaidNight);
-            if (explicitIsNight.HasValue)
-            {
-                IsCurrentRaidNight = explicitIsNight.Value;
-                _lastAppliedIsNight = explicitIsNight.Value;
-            }
-            ActiveWorldLootIsNight = isNightLoot;
             WorldLootPlanResult plan = WorldLootSpawnPlanner.Plan(
                 seed,
                 _worldSizeMeters,
@@ -1019,13 +1140,9 @@ namespace ZSE.Game.Runtime
                 planConfig,
                 _cachedPoiObstacleObbs,
                 IsLooseCandidateClearAndCacheGround,
-                isNight: isNightLoot);
-            Transform lootRoot = GetOrCreateWorldLootContainer();
-            ItemsAndLoadoutsConfig itemsCfg = coordinator.Session != null
-                ? coordinator.Session.Config
-                : ItemsAndLoadoutsConfig.Default();
-
-            int spawnedCount = 0;
+                isNight: isNightLoot,
+                sectorId: _sectorId,
+                lootConfig: lootConfig);
             if (_spawnOutdoorCrates)
             {
                 for (int i = 0; i < plan.OutdoorCrates.Count; i++)
@@ -1838,8 +1955,106 @@ namespace ZSE.Game.Runtime
             return seed == 0 ? 1 : seed;
         }
 
+        public LootSystemConfig LoadLootSystemConfig()
+        {
+            if (_lootSystemConfigJson != null && !string.IsNullOrWhiteSpace(_lootSystemConfigJson.text))
+            {
+                if (LootSystemConfig.TryFromJson(_lootSystemConfigJson.text, out LootSystemConfig assignedCfg, out string assignedErr))
+                {
+                    return assignedCfg;
+                }
+
+                Debug.LogWarning($"[ZSE] Failed to parse assigned loot_system.json; trying disk fallback. {assignedErr}");
+            }
+
+            try
+            {
+                string dataPath = Path.Combine(Application.dataPath, "_Project", "Data", "loot_system.json");
+                if (File.Exists(dataPath))
+                {
+                    string json = File.ReadAllText(dataPath);
+                    if (LootSystemConfig.TryFromJson(json, out LootSystemConfig diskCfg, out string diskErr))
+                    {
+                        return diskCfg;
+                    }
+
+                    Debug.LogWarning($"[ZSE] Failed to parse {dataPath}; using defaults. {diskErr}");
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[ZSE] Failed to read loot_system.json; using defaults. {ex.Message}");
+            }
+
+            return LootSystemConfig.Default();
+        }
+
+        private GameObject ResolveLootContainerPrefab(ZSE.Core.Simulation.LootContainerVisualKind kind)
+        {
+            int idx = (int)kind;
+            if (_lootContainerPrefabs != null && idx >= 0 && idx < _lootContainerPrefabs.Length && _lootContainerPrefabs[idx] != null)
+            {
+                return _lootContainerPrefabs[idx];
+            }
+
+            if (idx >= 0 && idx < _lootContainerResourcesCache.Length)
+            {
+                if (!_lootContainerResourcesAttempted[idx])
+                {
+                    _lootContainerResourcesAttempted[idx] = true;
+                    string resourcesPath = LootContainerVisualResolver.GetSpec(kind).ResourcesPrefabPath;
+                    if (!string.IsNullOrWhiteSpace(resourcesPath))
+                    {
+                        _lootContainerResourcesCache[idx] = Resources.Load<GameObject>(resourcesPath);
+                    }
+                }
+
+                return _lootContainerResourcesCache[idx];
+            }
+
+            return null;
+        }
+
+        private float ResolveContainerGroundY(Vector3 anchorPos, bool isOutdoor)
+        {
+            if (isOutdoor)
+            {
+                return ResolveSeededGroundHeight(anchorPos, isCounterSurface: false, isOutdoor: true);
+            }
+
+            Vector3 origin = anchorPos + Vector3.up * 0.16f;
+            int hitCount = Physics.RaycastNonAlloc(origin, Vector3.down, _lootGroundHits, 0.45f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            float bestY = float.MinValue;
+            bool foundHit = false;
+            for (int i = 0; i < hitCount; i++)
+            {
+                Collider col = _lootGroundHits[i].collider;
+                if (col == null || col.isTrigger || col is CharacterController)
+                {
+                    continue;
+                }
+
+                float hy = _lootGroundHits[i].point.y;
+                if (hy > anchorPos.y + 0.12f || hy < anchorPos.y - 0.28f)
+                {
+                    continue;
+                }
+
+                if (hy > bestY)
+                {
+                    bestY = hy;
+                    foundHit = true;
+                }
+            }
+
+            return foundHit ? bestY : anchorPos.y;
+        }
+
         public void ClearSeededWorldLoot(RaidGameCoordinator coordinator = null)
         {
+            coordinator?.ClearSeededSearchableContainers();
+            ActiveSearchableContainerCount = 0;
+
             Transform container = _worldLootContainer != null ? _worldLootContainer : transform.Find("DynamicWorldLoot");
             if (container != null)
             {

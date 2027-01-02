@@ -334,20 +334,20 @@ public static class WorldCompilerEditor
             }
         }
 
-        // 4. Compile ALL walkable buildings from building_*.json
+        // 4. Compile ALL walkable buildings from building_*.json (emitting curated MapLootCandidateSlots — 0 baked static Loot_* crates!)
         int totalModules = 0;
-        int totalLootCrates = 0;
+        int totalBuildingLootSlots = 0;
         int totalBuildings = 0;
-        int medCrateOrdinal = 0;
-        int techVehicleOrdinal = 0;
-        int techHighValueOrdinal = 0;
-        int techStandardOrdinal = 0;
-        int supplyCrateOrdinal = 0;
+        var buildingLootCandidateSlots = new List<MapLootCandidateSlot>(512);
+        var buildingLootClassMap = new Dictionary<string, LootBuildingClass>(StringComparer.Ordinal);
         Light primaryBeaconLight = null;
         var v4TerraceCandidates = isPipelineV4 ? new List<V4TerraceCandidate>() : null;
         var exteriorDoorPositions = new List<Vector2>();
         var verifiedFacadeAnchors = isPipelineV4 ? new List<(Vector3 pos, float yawDeg, bool isCorner)>() : null;
         var v4PavedFootprintObbs = isPipelineV4 ? new List<WorldObb2D>(512) : null;
+
+        // Ensure all 25 runtime loot container prefabs exist under Assets/_Project/Resources/Props/Loot/ (0 MB extra VRAM)
+        GameObject[] lootContainerPrefabs = EnsureLootContainerPrefabs(mats);
 
         for (int i = 0; i < poisList.Count; i++)
         {
@@ -371,16 +371,17 @@ public static class WorldCompilerEditor
                 ? envRoot.transform
                 : buildingsRoot.transform;
 
-            (int mods, int crates, Light beacon, GameObject compiledRoot) = CompileBuilding(
+            (int mods, int lootSlots, Light beacon, GameObject compiledRoot) = CompileBuilding(
                 bParent, bData, mats, enemyIdBase: 500 + i * 25, isMainPoi: isMainPoi, terrain: terrain,
-                ref medCrateOrdinal, ref techVehicleOrdinal, ref techHighValueOrdinal, ref techStandardOrdinal, ref supplyCrateOrdinal,
                 isPipelineV4: isPipelineV4, roadPolylines: roadPolylines,
                 outTerraceCandidates: collectPoiTerrace ? v4TerraceCandidates : null,
                 outExteriorDoors: exteriorDoorPositions,
                 outFacadeAnchors: verifiedFacadeAnchors,
-                outFootprintObbs: v4PavedFootprintObbs);
+                outFootprintObbs: v4PavedFootprintObbs,
+                outLootCandidateSlots: buildingLootCandidateSlots,
+                outBuildingLootClassMap: buildingLootClassMap);
             totalModules += mods;
-            totalLootCrates += crates;
+            totalBuildingLootSlots += lootSlots;
             totalBuildings++;
             if (primaryBeaconLight == null && beacon != null)
             {
@@ -419,7 +420,7 @@ public static class WorldCompilerEditor
                     archJsonCache[fullArchPath] = archData;
                 }
 
-                (int aMods, int aCrates, GameObject archRoot) = CompileWalkableBuildingInstance(
+                (int aMods, int aLootSlots, GameObject archRoot) = CompileWalkableBuildingInstance(
                     walkableNeighborhoodRoot.transform,
                     inst,
                     archData,
@@ -427,13 +428,14 @@ public static class WorldCompilerEditor
                     enemyIdBase: 2000 + i * 10,
                     terrain: terrain,
                     roadPolylines: roadPolylines,
-                    ref medCrateOrdinal, ref techVehicleOrdinal, ref techHighValueOrdinal, ref techStandardOrdinal, ref supplyCrateOrdinal,
                     outTerraceCandidates: v4TerraceCandidates,
                     outExteriorDoors: exteriorDoorPositions,
                     outFacadeAnchors: verifiedFacadeAnchors,
-                    outFootprintObbs: v4PavedFootprintObbs);
+                    outFootprintObbs: v4PavedFootprintObbs,
+                    outLootCandidateSlots: buildingLootCandidateSlots,
+                    outBuildingLootClassMap: buildingLootClassMap);
                 totalModules += aMods;
-                totalLootCrates += aCrates;
+                totalBuildingLootSlots += aLootSlots;
                 totalWalkableArchetypes++;
                 if (archRoot != null)
                 {
@@ -514,7 +516,7 @@ public static class WorldCompilerEditor
         // Empty RaiderPatrolEnemies root is retained so NavMeshSurface ordering contract (Issue #73) stays deterministic.
         int raiderCount = 0;
 
-        // 8. Wire LargeMapWorldRuntime (POI distance streaming + Random Hordes + 4 Sector Player Spawns + Seeded Outdoor/Loose World Loot Pools)
+        // 8. Wire LargeMapWorldRuntime (POI distance streaming + Random Hordes + 4 Sector Player Spawns + Curated Loot Candidate Slots + Loose World Loot Pools)
         BuildWorldLootAnchorPools(
             envRoot.transform,
             dressingRoot.transform,
@@ -525,8 +527,19 @@ public static class WorldCompilerEditor
             worldSeed,
             out List<OutdoorLootCrateAnchor> outdoorCrateAnchors,
             out List<LooseWorldItemAnchor> looseItemAnchors,
-            sectorFeatures: sectorFeatures);
-        LargeMapWorldRuntime worldRuntime = ConfigureLargeMapRuntime(world, terrain, outdoorCrateAnchors, looseItemAnchors);
+            out List<MapLootCandidateSlot> outdoorLootCandidateSlots,
+            sectorFeatures: sectorFeatures,
+            buildingLootClassMap: buildingLootClassMap);
+        List<MapLootCandidateSlot> allLootCandidateSlots = FinalizeDeterministicLootCandidateSlots(
+            buildingLootCandidateSlots,
+            outdoorLootCandidateSlots);
+        LargeMapWorldRuntime worldRuntime = ConfigureLargeMapRuntime(
+            world,
+            terrain,
+            outdoorCrateAnchors,
+            looseItemAnchors,
+            allLootCandidateSlots,
+            lootContainerPrefabs);
 
         // 9. Update RaidGameCoordinator default spawn + SuburbAtmosphereController lights
         WireCoordinatorAndAtmosphere(worldRuntime, streetLights, primaryBeaconLight, loudExfilLight, quietExfilLight);
@@ -553,7 +566,7 @@ public static class WorldCompilerEditor
         }
         AssetDatabase.SaveAssets();
 
-        return $"WorldCompilerEditor OK ({sectorId}, {(isPipelineV4 ? "v4" : "v3")}): {worldSize:0}x{worldSize:0}m Terrain + {totalBuildings} POIs + {totalWalkableArchetypes} walkable archetypes ({totalModules} modules, {totalLootCrates} loot crates) + {outdoorCrateAnchors.Count} outdoor cache anchors + {looseItemAnchors.Count} loose item anchors + {dressingCount} set-dressing props + {apocDressingCount} apoc dressing + {decalCount} decals + {probeCount} probes + {exfilCount} exfils + {patrolCount} street patrols + {raiderCount} raiders + NavMesh (0.08m) compiled into {targetScenePath}.";
+        return $"WorldCompilerEditor OK ({sectorId}, {(isPipelineV4 ? "v4" : "v3")}): {worldSize:0}x{worldSize:0}m Terrain + {totalBuildings} POIs + {totalWalkableArchetypes} walkable archetypes ({totalModules} modules, {allLootCandidateSlots.Count} loot slots [{buildingLootCandidateSlots.Count} indoor + {outdoorLootCandidateSlots.Count} outdoor]) + {outdoorCrateAnchors.Count} outdoor cache anchors + {looseItemAnchors.Count} loose item anchors + {dressingCount} set-dressing props + {apocDressingCount} apoc dressing + {decalCount} decals + {probeCount} probes + {exfilCount} exfils + {patrolCount} street patrols + {raiderCount} raiders + NavMesh (0.08m) compiled into {targetScenePath}.";
     }
 
     public static string CaptureSector01Showcase()
@@ -3238,6 +3251,47 @@ public static class WorldCompilerEditor
             soInv.ApplyModifiedPropertiesWithoutUndo();
         }
 
+        // 6a. LootContainerOverlay (Search progress bar + slim 3-slot loot popup, sortOrder 30 between HUD=10 and Inventory/Options=40)
+        GameObject lootOverlayGo = GameObject.Find("LootContainerOverlay");
+        if (lootOverlayGo == null)
+        {
+            lootOverlayGo = new GameObject("LootContainerOverlay");
+            PanelRenderer lootPr = lootOverlayGo.AddComponent<PanelRenderer>();
+            var soLootPr = new SerializedObject(lootPr);
+            soLootPr.FindProperty("m_PanelSettings").objectReferenceValue =
+                AssetDatabase.LoadAssetAtPath<PanelSettings>("Assets/_Project/UI/PanelSettings/ZsePanelSettings.asset");
+            soLootPr.FindProperty("sourceAsset").objectReferenceValue =
+                AssetDatabase.LoadAssetAtPath<VisualTreeAsset>("Assets/_Project/UI/HUD/LootContainerOverlay.uxml");
+            soLootPr.FindProperty("m_SortingOrder").intValue = 25;
+            soLootPr.ApplyModifiedPropertiesWithoutUndo();
+
+            lootOverlayGo.AddComponent<LootContainerOverlayController>();
+        }
+        else
+        {
+            PanelRenderer lootPr = lootOverlayGo.GetComponent<PanelRenderer>();
+            if (lootPr != null)
+            {
+                var soLootPr = new SerializedObject(lootPr);
+                if (soLootPr.FindProperty("m_PanelSettings").objectReferenceValue == null)
+                {
+                    soLootPr.FindProperty("m_PanelSettings").objectReferenceValue =
+                        AssetDatabase.LoadAssetAtPath<PanelSettings>("Assets/_Project/UI/PanelSettings/ZsePanelSettings.asset");
+                }
+                if (soLootPr.FindProperty("sourceAsset").objectReferenceValue == null)
+                {
+                    soLootPr.FindProperty("sourceAsset").objectReferenceValue =
+                        AssetDatabase.LoadAssetAtPath<VisualTreeAsset>("Assets/_Project/UI/HUD/LootContainerOverlay.uxml");
+                }
+                soLootPr.FindProperty("m_SortingOrder").intValue = 25;
+                soLootPr.ApplyModifiedPropertiesWithoutUndo();
+            }
+            if (lootOverlayGo.GetComponent<LootContainerOverlayController>() == null)
+            {
+                lootOverlayGo.AddComponent<LootContainerOverlayController>();
+            }
+        }
+
         // 6b. OptionsModalUI (Shared In-Raid [Esc] Pause & Options modal)
         GameObject optGo = GameObject.Find("OptionsModalUI");
         if (optGo == null)
@@ -3269,6 +3323,8 @@ public static class WorldCompilerEditor
             {
                 var so = new SerializedObject(coord);
                 so.FindProperty("_inventoryOverlay").objectReferenceValue = invGo.GetComponent<RaidInventoryOverlayController>();
+                SerializedProperty lootOverlayProp = so.FindProperty("_lootContainerOverlay");
+                if (lootOverlayProp != null) lootOverlayProp.objectReferenceValue = lootOverlayGo.GetComponent<LootContainerOverlayController>();
                 so.FindProperty("_optionsModal").objectReferenceValue = optGo.GetComponent<OptionsModalController>();
                 so.FindProperty("_playerController").objectReferenceValue = playerGo.GetComponent<ThirdPersonCapsuleController>();
                 so.FindProperty("_combatBridge").objectReferenceValue = playerGo.GetComponent<PlayerCombatBridge>();
@@ -3292,6 +3348,22 @@ public static class WorldCompilerEditor
                 }
                 if (flashT != null) so.FindProperty("_playerFlashlight").objectReferenceValue = flashT.GetComponent<Light>();
                 so.ApplyModifiedPropertiesWithoutUndo();
+            }
+        }
+        else
+        {
+            // Keep existing scenes wired with the new LootContainerOverlay reference on recompile
+            RaidGameCoordinator existingCoord = coreGo.GetComponent<RaidGameCoordinator>();
+            LootContainerOverlayController lootOverlayCtrl = lootOverlayGo.GetComponent<LootContainerOverlayController>();
+            if (existingCoord != null && lootOverlayCtrl != null)
+            {
+                var so = new SerializedObject(existingCoord);
+                SerializedProperty lootOverlayProp = so.FindProperty("_lootContainerOverlay");
+                if (lootOverlayProp != null && lootOverlayProp.objectReferenceValue == null)
+                {
+                    lootOverlayProp.objectReferenceValue = lootOverlayCtrl;
+                    so.ApplyModifiedPropertiesWithoutUndo();
+                }
             }
         }
     }
@@ -3875,18 +3947,13 @@ public static class WorldCompilerEditor
         }
     }
 
-    private static (int modules, int lootCrates, Light primaryBeacon, GameObject buildingRoot) CompileBuilding(
+    private static (int modules, int lootSlots, Light primaryBeacon, GameObject buildingRoot) CompileBuilding(
         Transform parent,
         Dictionary<string, object> data,
         Dictionary<string, Material> mats,
         int enemyIdBase,
         bool isMainPoi,
         Terrain terrain,
-        ref int medCrateOrdinal,
-        ref int techVehicleOrdinal,
-        ref int techHighValueOrdinal,
-        ref int techStandardOrdinal,
-        ref int supplyCrateOrdinal,
         bool isPipelineV4 = false,
         List<(string kind, string surface, float width, List<Vector2> pts)> roadPolylines = null,
         bool isResidentialArchetype = false,
@@ -3900,7 +3967,9 @@ public static class WorldCompilerEditor
         List<V4TerraceCandidate> outTerraceCandidates = null,
         List<Vector2> outExteriorDoors = null,
         List<(Vector3 pos, float yawDeg, bool isCorner)> outFacadeAnchors = null,
-        List<WorldObb2D> outFootprintObbs = null)
+        List<WorldObb2D> outFootprintObbs = null,
+        List<MapLootCandidateSlot> outLootCandidateSlots = null,
+        Dictionary<string, LootBuildingClass> outBuildingLootClassMap = null)
     {
         string buildingId = Str(data["buildingId"]);
         bool isPoiV6 = !isResidentialArchetype &&
@@ -3910,9 +3979,8 @@ public static class WorldCompilerEditor
         {
             return BuildV6BespokePoiBuilding(
                 parent, data, mats, enemyIdBase, isMainPoi, terrain,
-                ref medCrateOrdinal, ref techVehicleOrdinal, ref techHighValueOrdinal, ref techStandardOrdinal, ref supplyCrateOrdinal,
                 isPipelineV4, roadPolylines, overrideRootName, skipEnemySpawnZone, overrideMinEnemies, overrideMaxEnemies,
-                outExteriorDoors, outFootprintObbs);
+                outExteriorDoors, outFootprintObbs, outLootCandidateSlots, outBuildingLootClassMap);
         }
 
         var placement = (Dictionary<string, object>)data["worldPlacement"];
@@ -4023,7 +4091,7 @@ public static class WorldCompilerEditor
         var propsRoot = CreateChild(buildingRoot.transform, "InteriorProps");
         GameObject clutterRoot = isPipelineV4 ? CreateChild(buildingRoot.transform, "InteriorClutter") : null;
         var lightsRoot = CreateChild(buildingRoot.transform, "InteriorLights");
-        var lootRoot = CreateChild(buildingRoot.transform, "InteriorLoot");
+        CreateChild(buildingRoot.transform, "InteriorLoot");
 
         var floors = (List<object>)data["floors"];
         int moduleCount = 0;
@@ -4095,7 +4163,12 @@ public static class WorldCompilerEditor
         var plannedRadiatorsPerFloor = new Dictionary<int, List<PlannedRadiator>>();
         var radiatorExclusionBoundsPerFloor = new Dictionary<int, List<Bounds>>();
         var radiatorBoundsCache = new Dictionary<string, Bounds>(StringComparer.OrdinalIgnoreCase);
-        var crateMetricsCache = new Dictionary<string, LootCrateMetrics>(StringComparer.OrdinalIgnoreCase);
+        var floorTilesCache = new Dictionary<int, string[][]>();
+        var floorRoomGridsCache = new Dictionary<int, string[][]>();
+        var floorOpeningsCache = new Dictionary<int, Dictionary<(int, int, string), string>>();
+        var pendingLootCandidates = new List<PendingLootCandidateLocal>(16);
+        LootBuildingClass baseBuildingLootClass = ResolveBuildingLootClass(buildingId, isResidentialArchetype, data);
+        float floor0AreaSqm = ComputeFloor0AreaSqm(floors, cs);
 
         // Place hand-tuned pilot pharmacy props BEFORE loot crates so pharmacy crates avoid all 12 counters/shelves/desks!
         bool isPilotPharmacy = string.Equals(buildingId, "building_linden_apotheke", StringComparison.Ordinal);
@@ -4180,6 +4253,8 @@ public static class WorldCompilerEditor
             var floorNode = CreateChild(structureRoot.transform, $"Floor_{floorIdx}_{Str(fl["code"])}");
             var tiles = ReadStringMatrix((List<object>)fl["tiles"]);
             var rgrid = ReadStringMatrix((List<object>)fl["roomGrid"]);
+            floorTilesCache[floorIdx] = tiles;
+            floorRoomGridsCache[floorIdx] = rgrid;
 
             var openings = new Dictionary<(int, int, string), string>();
             var openingLabels = new Dictionary<(int, int, string), string>();
@@ -4194,6 +4269,7 @@ public static class WorldCompilerEditor
                         openingLabels[key] = Str(lblObj);
                 }
             }
+            floorOpeningsCache[floorIdx] = openings;
             var f0ExtDoorMeta = (floorIdx == 0 && outTerraceCandidates != null && isPipelineV4)
                 ? new List<(Vector2 doorPos, Vector2 outDir, Vector2 tangent, string label, float roadDist)>()
                 : null;
@@ -4783,7 +4859,7 @@ public static class WorldCompilerEditor
                     plannedRadiatorsPerFloor, radiatorExclusionBoundsPerFloor, radiatorBoundsCache);
             }
 
-            // D) Loot Anchors (Hard DoorClearanceZone, StairClearance & Radiator enforcement — BUG-028, #232!)
+            // D) Loot Candidate Slots from JSON LOOT_* anchors (zero baked static Loot_* GameObjects — runtime RaidLootContainerPlanner spawns per raid seed!)
             if (fl.TryGetValue("anchors", out object ancObj) && ancObj is List<object> ancList)
             {
                 var stairClearCenters = new List<Vector3>();
@@ -4810,39 +4886,48 @@ public static class WorldCompilerEditor
                     var anc = (Dictionary<string, object>)a;
                     string kind = Str(anc["kind"]);
                     if (!kind.StartsWith("LOOT_", StringComparison.Ordinal)) continue;
-                    if (isResidentialArchetype && lootCount >= 2) continue;
                     int ax = Int(anc["x"]);
                     int az = Int(anc["z"]);
                     string lbl = anc.TryGetValue("label", out object lo) ? Str(lo) : kind;
                     string anchorRoom = (az >= 0 && az < gd && ax >= 0 && ax < gw) ? rgrid[az][ax] : string.Empty;
+                    string rawRoomType = ResolveRoomType(anchorRoom);
+                    ResolveSlotClassification(baseBuildingLootClass, anchorRoom, rawRoomType, lbl, out LootBuildingClass slotBc, out LootRoomType slotRt);
 
-                    string crateKind = isResidentialArchetype ? "LOOT_SUPPLY" : kind;
-                    // Issue #188: Resolve the realistic single-mesh Prop_Loot_*.fbx by semantic container label + crateKind!
-                    string resolvedLootAsset = LootContainerVisualResolver.ResolveAssetPath(lbl, crateKind);
-                    string cratePrefabPath = File.Exists(resolvedLootAsset) ? resolvedLootAsset : ResolveLootCratePrefabPath(crateKind);
-                    LootCrateMetrics crateMetrics = MeasureLootCrateMetrics(cratePrefabPath, crateMetricsCache);
+                    string resolveCrateKind = isResidentialArchetype && baseBuildingLootClass == LootBuildingClass.Residential ? "LOOT_SUPPLY" : kind;
+                    LootContainerVisualKind hintKind = LootContainerVisualResolver.ResolveKind(lbl, resolveCrateKind);
+                    (float hintW, float hintD) = LootSystemConfig.GetFootprintMeters(hintKind);
+                    bool isCompactRoom = slotRt == LootRoomType.Bathroom ||
+                        anchorRoom.IndexOf("corridor", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        anchorRoom.IndexOf("entry_hall", StringComparison.OrdinalIgnoreCase) >= 0;
+                    LootCrateMetrics probeMetrics = BuildLootProbeMetrics(hintW, hintD, isCompactRoom);
 
-                    (Vector3 safeLocalPos, float yawDegrees, Bounds placedLocalBounds) = ResolveSafeLootAnchorLocalPos(
+                    (Vector3 safeLocalPos, float yawDegrees, Bounds placedLocalBounds, bool _) = ResolveSafeLootAnchorLocalPosEx(
                         ax, az, anchorRoom, fy, ox, oz, cs, gw, gd, tiles, rgrid, openings,
                         doorClearancesPerFloor[floorIdx], stairClearCenters,
                         lootLocalPositionsPerFloor[floorIdx], lootLocalBoundsPerFloor[floorIdx],
-                        floorFixedProps, crateMetrics, stairEntryCenters, floorRadiatorExcl);
-                    SpawnLootCrateFromAnchor(
-                        lootRoot.transform,
-                        rootName,
-                        crateKind,
-                        lbl,
-                        safeLocalPos,
-                        yawDegrees,
-                        crateMetrics,
-                        floorIdx,
-                        ref medCrateOrdinal,
-                        ref techVehicleOrdinal,
-                        ref techHighValueOrdinal,
-                        ref techStandardOrdinal,
-                        ref supplyCrateOrdinal,
-                        cratePrefabPath,
-                        mats);
+                        floorFixedProps, probeMetrics, stairEntryCenters, floorRadiatorExcl,
+                        minLootSpacing: 1.45f, strictOnly: false);
+
+                    (float maxFpW, float maxFpD) = ComputeClearWallFootprint(
+                        safeLocalPos, yawDegrees, anchorRoom, slotRt, probeMetrics,
+                        ox, oz, cs, gw, gd, tiles, rgrid,
+                        doorClearancesPerFloor[floorIdx], floorFixedProps, floorRadiatorExcl,
+                        lootLocalBoundsPerFloor[floorIdx]);
+
+                    pendingLootCandidates.Add(new PendingLootCandidateLocal
+                    {
+                        FloorIndex = floorIdx,
+                        BuildingClass = slotBc,
+                        RoomType = slotRt,
+                        LocalPos = safeLocalPos,
+                        LocalYawDegrees = yawDegrees,
+                        MaxFootprintWidth = maxFpW,
+                        MaxFootprintDepth = maxFpD,
+                        AllowPrivateSafe = ShouldAllowPrivateSafe(buildingId, slotBc, slotRt, floors.Count, floor0AreaSqm),
+                        DisplayContextLabel = !string.IsNullOrWhiteSpace(lbl) && !lbl.StartsWith("LOOT_", StringComparison.Ordinal)
+                            ? lbl.Trim()
+                            : FormatRoomContextLabel(slotRt, rawRoomType, anchorRoom)
+                    });
                     lootLocalPositionsPerFloor[floorIdx].Add(safeLocalPos);
                     lootLocalBoundsPerFloor[floorIdx].Add(placedLocalBounds);
                     lootCount++;
@@ -5116,6 +5201,38 @@ public static class WorldCompilerEditor
         {
             AttachDeferredResidentialDoorLeafColliders(buildingRoot.transform, deferredDoorLeaves, doorClearancesPerFloor, fh);
         }
+        // H2) Generate additional collision-free wall-snapped MapLootCandidateSlots AFTER generic furniture
+        //     and BEFORE InteriorDetailClutterV4 (so #242 wall mounts stay >= 0.85m clear of ALL A+B slots!).
+        lootCount += GenerateAdditionalBuildingCandidateSlots(
+            buildingId,
+            isResidentialArchetype,
+            baseBuildingLootClass,
+            roomsMeta,
+            floors,
+            ox, oz, cs, fh, gw, gd,
+            floor0AreaSqm,
+            floorTilesCache,
+            floorRoomGridsCache,
+            floorOpeningsCache,
+            doorClearancesPerFloor,
+            stairCellsByFloor,
+            stairEntryLandingCellsByFloor,
+            fixedPropLocalBoundsPerFloor,
+            placedPropLocalBoundsPerFloor,
+            radiatorExclusionBoundsPerFloor,
+            lootLocalPositionsPerFloor,
+            lootLocalBoundsPerFloor,
+            pendingLootCandidates);
+
+        EmitPendingLootCandidatesToWorld(
+            rootName,
+            baseBuildingLootClass,
+            buildingRoot.transform,
+            rotY,
+            pendingLootCandidates,
+            outLootCandidateSlots,
+            outBuildingLootClassMap);
+
         Dictionary<int, List<Vector3>> spawnedLampPositionsPerFloor = null;
         if (isPipelineV4 && clutterRoot != null)
         {
@@ -5241,7 +5358,7 @@ public static class WorldCompilerEditor
         return (moduleCount, lootCount, isMainPoi ? beacon : null, buildingRoot);
     }
 
-    private static (int modules, int lootCrates, GameObject buildingRoot) CompileWalkableBuildingInstance(
+    private static (int modules, int lootSlots, GameObject buildingRoot) CompileWalkableBuildingInstance(
         Transform parent,
         Dictionary<string, object> inst,
         Dictionary<string, object> archData,
@@ -5249,15 +5366,12 @@ public static class WorldCompilerEditor
         int enemyIdBase,
         Terrain terrain,
         List<(string kind, string surface, float width, List<Vector2> pts)> roadPolylines,
-        ref int medCrateOrdinal,
-        ref int techVehicleOrdinal,
-        ref int techHighValueOrdinal,
-        ref int techStandardOrdinal,
-        ref int supplyCrateOrdinal,
         List<V4TerraceCandidate> outTerraceCandidates = null,
         List<Vector2> outExteriorDoors = null,
         List<(Vector3 pos, float yawDeg, bool isCorner)> outFacadeAnchors = null,
-        List<WorldObb2D> outFootprintObbs = null)
+        List<WorldObb2D> outFootprintObbs = null,
+        List<MapLootCandidateSlot> outLootCandidateSlots = null,
+        Dictionary<string, LootBuildingClass> outBuildingLootClassMap = null)
     {
         string instId = Str(inst["id"]);
         var centerArr = (List<object>)inst["center"];
@@ -5297,14 +5411,13 @@ public static class WorldCompilerEditor
         int maxE = hasEnemies ? (isLargeHouse ? Math.Max(2, jsonMax) : 1) : 0;
 
         string rootName = $"Walkable_{instId}";
-        (int mods, int crates, _, GameObject root) = CompileBuilding(
+        (int mods, int lootSlots, _, GameObject root) = CompileBuilding(
             parent,
             instanceData,
             mats,
             enemyIdBase: enemyIdBase,
             isMainPoi: false,
             terrain: terrain,
-            ref medCrateOrdinal, ref techVehicleOrdinal, ref techHighValueOrdinal, ref techStandardOrdinal, ref supplyCrateOrdinal,
             isPipelineV4: true,
             roadPolylines: roadPolylines,
             isResidentialArchetype: true,
@@ -5318,7 +5431,9 @@ public static class WorldCompilerEditor
             outTerraceCandidates: outTerraceCandidates,
             outExteriorDoors: outExteriorDoors,
             outFacadeAnchors: outFacadeAnchors,
-            outFootprintObbs: outFootprintObbs);
+            outFootprintObbs: outFootprintObbs,
+            outLootCandidateSlots: outLootCandidateSlots,
+            outBuildingLootClassMap: outBuildingLootClassMap);
 
         if (root != null)
         {
@@ -5345,7 +5460,7 @@ public static class WorldCompilerEditor
             }
         }
 
-        return (mods, crates, root);
+        return (mods, lootSlots, root);
     }
 
     private static Dictionary<string, object> MirrorBuildingData(Dictionary<string, object> src, bool mirrorX, bool mirrorZ)
@@ -7109,6 +7224,19 @@ public static class WorldCompilerEditor
         return true;
     }
 
+    private struct PendingLootCandidateLocal
+    {
+        public int FloorIndex;
+        public LootBuildingClass BuildingClass;
+        public LootRoomType RoomType;
+        public Vector3 LocalPos;
+        public float LocalYawDegrees;
+        public float MaxFootprintWidth;
+        public float MaxFootprintDepth;
+        public bool AllowPrivateSafe;
+        public string DisplayContextLabel;
+    }
+
     private struct LootCrateMetrics
     {
         public float WidthX;
@@ -7119,81 +7247,787 @@ public static class WorldCompilerEditor
         public float BottomOffset;
     }
 
-    private static string ResolveLootCratePrefabPath(string kind)
+    private static void EnsureAssetFolderExists(string assetFolderPath)
     {
-        if (kind == "LOOT_MED") return $"{PrefabRoot}/Interactables/LootCrate_Med.prefab";
-        if (kind == "LOOT_TECH") return $"{PrefabRoot}/Interactables/LootCrate_Tech.prefab";
-        return $"{PrefabRoot}/Interactables/LootCrate_Supply.prefab";
+        string normalized = assetFolderPath.Replace('\\', '/').TrimEnd('/');
+        if (AssetDatabase.IsValidFolder(normalized)) return;
+        string[] parts = normalized.Split('/');
+        string current = parts[0];
+        for (int i = 1; i < parts.Length; i++)
+        {
+            string next = current + "/" + parts[i];
+            if (!AssetDatabase.IsValidFolder(next))
+            {
+                AssetDatabase.CreateFolder(current, parts[i]);
+            }
+            current = next;
+        }
     }
 
-    private static LootCrateMetrics MeasureLootCrateMetrics(string prefabPath, Dictionary<string, LootCrateMetrics> cache)
+    public static string BuildAllLootContainerPrefabsCli()
     {
-        if (cache != null && cache.TryGetValue(prefabPath, out LootCrateMetrics cached))
+        AssetDatabase.Refresh();
+        Dictionary<string, Material> mats = LoadAndEnsureMaterials();
+        GameObject[] prefabs = EnsureLootContainerPrefabs(mats);
+        AssetDatabase.SaveAssets();
+        AssetDatabase.Refresh();
+        int built = 0;
+        for (int i = 0; i < prefabs.Length; i++)
         {
-            return cached;
+            if (prefabs[i] != null) built++;
+        }
+        return $"BuildAllLootContainerPrefabsCli OK: {built}/{prefabs.Length} prefabs saved under Assets/_Project/Resources/Props/Loot/.";
+    }
+
+    private static GameObject[] EnsureLootContainerPrefabs(Dictionary<string, Material> mats)
+    {
+        IReadOnlyList<LootContainerVisualSpec> allSpecs = LootContainerVisualResolver.AllSpecs;
+        if (allSpecs == null || allSpecs.Count != 25)
+        {
+            throw new Exception($"Expected 25 LootContainerVisualSpec entries, got {allSpecs?.Count ?? 0}.");
         }
 
-        GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
-        if (prefab == null)
+        const string prefabFolder = "Assets/_Project/Resources/Props/Loot";
+        EnsureAssetFolderExists(prefabFolder);
+
+        Material lootAtlasMat = (mats != null && mats.TryGetValue(LootContainerVisualResolver.AtlasMaterialName, out Material lam) && lam != null)
+            ? lam
+            : AssetDatabase.LoadAssetAtPath<Material>($"{MatRoot}/{LootContainerVisualResolver.AtlasMaterialName}.mat");
+        if (lootAtlasMat == null)
         {
-            throw new Exception($"Missing ZSE loot prefab for metrics measurement: {prefabPath}");
+            var tmpMats = mats ?? new Dictionary<string, Material>(StringComparer.OrdinalIgnoreCase);
+            EnsurePbrMaskMaterial(tmpMats, LootContainerVisualResolver.AtlasMaterialName, LootContainerVisualResolver.AtlasTexturePrefix, Color.white, 1.0f, 1.0f);
+            tmpMats.TryGetValue(LootContainerVisualResolver.AtlasMaterialName, out lootAtlasMat);
         }
 
-        // Preserve prefab root scale (e.g. 0.95x0.90x0.95) while removing root position/rotation so bounds are in world-meter units relative to root!
-        Matrix4x4 rootNoScaleInv = Matrix4x4.TRS(prefab.transform.position, prefab.transform.rotation, Vector3.one).inverse;
-        Bounds b = new Bounds();
-        bool hasBounds = false;
-
-        foreach (MeshRenderer mr in prefab.GetComponentsInChildren<MeshRenderer>(true))
+        var result = new GameObject[25];
+        for (int i = 0; i < allSpecs.Count; i++)
         {
-            if (mr == null || !mr.enabled) continue;
-            MeshFilter mf = mr.GetComponent<MeshFilter>();
-            if (mf == null || mf.sharedMesh == null) continue;
-            Bounds mb = mf.sharedMesh.bounds;
-            Matrix4x4 toRootWorldScaled = rootNoScaleInv * mf.transform.localToWorldMatrix;
-            Vector3 c = mb.center;
-            Vector3 e = mb.extents;
-            for (int sx = -1; sx <= 1; sx += 2)
+            LootContainerVisualSpec spec = allSpecs[i];
+            int idx = (int)spec.Kind;
+            if (idx < 0 || idx >= result.Length)
             {
-                for (int sy = -1; sy <= 1; sy += 2)
+                throw new Exception($"LootContainerVisualKind index out of range: {spec.Kind} ({idx}).");
+            }
+
+            GameObject fbxAsset = AssetDatabase.LoadAssetAtPath<GameObject>(spec.AssetPath);
+            if (fbxAsset == null)
+            {
+                throw new Exception($"Missing Prop_Loot FBX asset for prefab generation: {spec.AssetPath}");
+            }
+
+            string targetFolder = Path.GetDirectoryName(spec.PrefabAssetPath)?.Replace('\\', '/') ?? prefabFolder;
+            EnsureAssetFolderExists(targetFolder);
+
+            GameObject tempRoot = UnityEngine.Object.Instantiate(fbxAsset);
+            try
+            {
+                tempRoot.name = Path.GetFileNameWithoutExtension(spec.PrefabAssetPath);
+                tempRoot.transform.SetParent(null, false);
+                tempRoot.transform.position = Vector3.zero;
+                tempRoot.transform.rotation = Quaternion.identity;
+                tempRoot.transform.localScale = Vector3.one;
+
+                Renderer primaryRenderer = null;
+                foreach (MeshRenderer mr in tempRoot.GetComponentsInChildren<MeshRenderer>(true))
                 {
-                    for (int sz = -1; sz <= 1; sz += 2)
+                    if (lootAtlasMat != null)
                     {
-                        Vector3 pt = toRootWorldScaled.MultiplyPoint3x4(new Vector3(c.x + sx * e.x, c.y + sy * e.y, c.z + sz * e.z));
-                        if (!hasBounds) { b = new Bounds(pt, Vector3.zero); hasBounds = true; }
-                        else b.Encapsulate(pt);
+                        var sharedMats = new Material[Mathf.Max(1, mr.sharedMaterials.Length)];
+                        for (int si = 0; si < sharedMats.Length; si++) sharedMats[si] = lootAtlasMat;
+                        mr.sharedMaterials = sharedMats;
                     }
+                    mr.shadowCastingMode = ShadowCastingMode.On;
+                    mr.receiveShadows = true;
+                    if (primaryRenderer == null && mr.enabled) primaryRenderer = mr;
+                }
+
+                foreach (BoxCollider oldBc in tempRoot.GetComponents<BoxCollider>())
+                {
+                    UnityEngine.Object.DestroyImmediate(oldBc);
+                }
+
+                // PR #227 rule: concave MeshCollider <= 12k tris on Default layer (0), tight BoxCollider fallback above 12k tris.
+                AttachConcaveSubmeshColliders(tempRoot, colliderLayer: 0);
+                MarkNotWalkableNavMeshModifier(tempRoot);
+
+                LootContainerInteractable lci = tempRoot.GetComponent<LootContainerInteractable>();
+                if (lci == null) lci = tempRoot.AddComponent<LootContainerInteractable>();
+                var so = new SerializedObject(lci);
+                SerializedProperty labelProp = so.FindProperty("_containerLabel");
+                if (labelProp != null) labelProp.stringValue = spec.DisplayTypeDe;
+                SerializedProperty highlightProp = so.FindProperty("_highlightRenderer");
+                if (highlightProp != null) highlightProp.objectReferenceValue = primaryRenderer;
+                SerializedProperty activeColorProp = so.FindProperty("_activeColor");
+                if (activeColorProp != null) activeColorProp.colorValue = Color.white;
+                SerializedProperty lootedColorProp = so.FindProperty("_lootedColor");
+                if (lootedColorProp != null) lootedColorProp.colorValue = new Color(0.35f, 0.37f, 0.39f, 1f);
+                so.ApplyModifiedPropertiesWithoutUndo();
+
+                GameObject savedPrefab = PrefabUtility.SaveAsPrefabAsset(tempRoot, spec.PrefabAssetPath, out bool savedOk);
+                if (!savedOk || savedPrefab == null)
+                {
+                    throw new Exception($"Failed to save loot container prefab: {spec.PrefabAssetPath}");
+                }
+                result[idx] = savedPrefab;
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(tempRoot);
+            }
+        }
+
+        return result;
+    }
+
+    private static LootBuildingClass ResolveBuildingLootClass(
+        string buildingId,
+        bool isResidentialArchetype,
+        Dictionary<string, object> data)
+    {
+        string raw = (buildingId ?? string.Empty).Trim().ToLowerInvariant();
+        if (!isResidentialArchetype)
+        {
+            return LootSystemConfig.ClassifyBuilding(buildingId, isResidential: false);
+        }
+
+        // Non-residential walkable archetypes across S02..S06 (barracks, clinic annexes, kiosks, industrial halls)
+        if (raw.Contains("militaer_baracke") || raw.Contains("military_barracks"))
+            return LootBuildingClass.SecurityMilitaryPoi;
+        if (raw.Contains("klinik_nebenbau"))
+            return LootBuildingClass.MedicalPoi;
+        if (raw.Contains("markt_pavillon"))
+            return LootBuildingClass.RetailCivilPoi;
+        if (raw.Contains("chemie_modul") || raw.Contains("container_bunker") ||
+            raw.Contains("bahn_schuppen") || raw.Contains("pump_kiosk") ||
+            raw.Contains("trafo_bunker") || raw.Contains("pfoertner_kiosk") ||
+            raw.Contains("gewerbe_halle") || raw.Contains("werks_halle"))
+            return LootBuildingClass.WorkshopIndustrialPoi;
+
+        return LootSystemConfig.ClassifyBuilding(buildingId, isResidential: true);
+    }
+
+    private static string ResolveRoomTypeFromMeta(Dictionary<string, object> roomsMeta, string roomKey)
+    {
+        if (roomsMeta != null && !string.IsNullOrEmpty(roomKey) &&
+            roomsMeta.TryGetValue(roomKey, out object ro) && ro is Dictionary<string, object> rmd &&
+            rmd.TryGetValue("roomType", out object rt) && rt != null)
+        {
+            return Str(rt);
+        }
+        return roomKey ?? string.Empty;
+    }
+
+    private static void ResolveSlotClassification(
+        LootBuildingClass baseBuildingClass,
+        string roomKey,
+        string rawRoomType,
+        string anchorLabel,
+        out LootBuildingClass slotBuildingClass,
+        out LootRoomType slotRoomType)
+    {
+        slotBuildingClass = baseBuildingClass;
+        string combined = $"{roomKey} {rawRoomType} {anchorLabel}".ToLowerInvariant();
+
+        // Explicit room-level security upgrades (e.g. Rathaus/Güterabfertigung Asservaten, guard_room, Stellwerk/Werkstor Wachraum)
+        // Normal civilian offices/corridors inside the same building stay at baseBuildingClass!
+        if (combined.Contains("armory") || combined.Contains("ammo_bunker") ||
+            combined.Contains("command_post") || combined.Contains("waffenkammer") ||
+            combined.Contains("asservat"))
+        {
+            slotBuildingClass = LootBuildingClass.SecurityMilitaryPoi;
+            slotRoomType = LootRoomType.SecurityArmory;
+            return;
+        }
+
+        if (combined.Contains("guard_room") || combined.Contains("guard_airlock") ||
+            combined.Contains("gatehouse") || combined.Contains("security_airlock") ||
+            combined.Contains("roadside_post") || combined.Contains("bunker_hall") ||
+            combined.Contains("wachraum") || combined.Contains("wachzimmer"))
+        {
+            slotBuildingClass = LootBuildingClass.SecurityMilitaryPoi;
+            slotRoomType = LootRoomType.GuardPost;
+            return;
+        }
+
+        string primary = !string.IsNullOrEmpty(rawRoomType) ? rawRoomType : roomKey;
+        slotRoomType = LootSystemConfig.ClassifyRoom(primary, slotBuildingClass);
+        if (slotRoomType == LootRoomType.Unknown && !string.IsNullOrEmpty(anchorLabel))
+        {
+            slotRoomType = LootSystemConfig.ClassifyRoom(anchorLabel, slotBuildingClass);
+        }
+    }
+
+    private static float ComputeFloor0AreaSqm(List<object> floors, float cellSizeMeters)
+    {
+        if (floors == null || floors.Count == 0) return 0f;
+        var f0 = floors[0] as Dictionary<string, object>;
+        if (f0 == null || !f0.TryGetValue("tiles", out object tObj) || !(tObj is List<object> tList)) return 0f;
+        string[][] tiles = ReadStringMatrix(tList);
+        int occupied = 0;
+        for (int z = 0; z < tiles.Length; z++)
+        {
+            for (int x = 0; x < tiles[z].Length; x++)
+            {
+                if (tiles[z][x] != "0") occupied++;
+            }
+        }
+        return occupied * cellSizeMeters * cellSizeMeters;
+    }
+
+    private static bool ShouldAllowPrivateSafe(
+        string buildingId,
+        LootBuildingClass slotBuildingClass,
+        LootRoomType slotRoomType,
+        int floorCount,
+        float floor0AreaSqm)
+    {
+        if (slotRoomType != LootRoomType.StudyOffice) return false;
+        if (slotBuildingClass == LootBuildingClass.Residential)
+        {
+            return floorCount >= 2 || floor0AreaSqm >= 80f;
+        }
+        if (slotBuildingClass == LootBuildingClass.RetailCivilPoi)
+        {
+            string raw = (buildingId ?? string.Empty).ToLowerInvariant();
+            return raw.Contains("rathaus") || raw.Contains("postamt") || raw.Contains("verwaltung");
+        }
+        return false;
+    }
+
+    private static string FormatRoomContextLabel(LootRoomType roomType, string rawRoomType, string roomKey)
+    {
+        string r = $"{rawRoomType} {roomKey}".ToLowerInvariant();
+        if (r.Contains("bedroom") || r.Contains("schlaf")) return "Schlafzimmer";
+        if (r.Contains("living") || r.Contains("wohn")) return "Wohnbereich";
+        if (r.Contains("pantry") || r.Contains("speisekammer")) return "Speisekammer";
+        if (r.Contains("laundry")) return "Hauswirtschaftsraum";
+        if (r.Contains("garage")) return "Garage";
+        if (r.Contains("shed") || r.Contains("schuppen")) return "Schuppen";
+        if (r.Contains("archive") || r.Contains("archiv")) return "Archiv";
+        if (r.Contains("corridor") || r.Contains("entry_hall") || r.Contains("flur")) return "Flur";
+
+        switch (roomType)
+        {
+            case LootRoomType.KitchenPantry: return "Küche";
+            case LootRoomType.LivingBedroomHall: return "Wohnbereich";
+            case LootRoomType.Bathroom: return "Bad";
+            case LootRoomType.StudyOffice: return "Arbeitszimmer";
+            case LootRoomType.GarageBasementShed: return "Garage / HWR";
+            case LootRoomType.MedicalTreatment: return "Behandlungsraum";
+            case LootRoomType.PharmacyLab: return "Apotheke / Labor";
+            case LootRoomType.RetailSales: return "Verkaufsraum";
+            case LootRoomType.StorageWarehouse: return "Lager";
+            case LootRoomType.WorkshopIndustrial: return "Werkstatt";
+            case LootRoomType.TechControlRoom: return "Technikraum";
+            case LootRoomType.SecurityArmory: return "Waffenkammer";
+            case LootRoomType.GuardPost: return "Wachraum";
+            case LootRoomType.Breakroom: return "Pausenraum";
+            case LootRoomType.OutdoorCheckpoint: return "Sperrposten";
+            case LootRoomType.OutdoorLoading: return "Ladezone";
+            case LootRoomType.OutdoorShed: return "Gartenparzelle";
+            default: return "Raum";
+        }
+    }
+
+    private static LootCrateMetrics BuildLootProbeMetrics(float hintWidth, float hintDepth, bool isCompactRoom)
+    {
+        float maxW = isCompactRoom ? 0.84f : 1.12f;
+        float maxD = isCompactRoom ? 0.50f : 0.72f;
+        float minW = isCompactRoom ? 0.62f : 0.74f;
+        float minD = isCompactRoom ? 0.42f : 0.50f;
+        float w = Mathf.Clamp(hintWidth, minW, maxW);
+        float d = Mathf.Clamp(hintDepth, minD, maxD);
+        float h = isCompactRoom ? 1.65f : 1.75f;
+        return new LootCrateMetrics
+        {
+            WidthX = w,
+            DepthZ = d,
+            HeightY = h,
+            HalfWidthX = w * 0.5f,
+            HalfDepthZ = d * 0.5f,
+            BottomOffset = 0f
+        };
+    }
+
+    private static (float maxWidth, float maxDepth) ComputeClearWallFootprint(
+        Vector3 localPos,
+        float yawDegrees,
+        string roomKey,
+        LootRoomType roomType,
+        LootCrateMetrics probeMetrics,
+        float ox,
+        float oz,
+        float cs,
+        int gw,
+        int gd,
+        string[][] tiles,
+        string[][] rgrid,
+        List<DoorClearanceSpec> doors,
+        List<Bounds> blockedProps,
+        List<Bounds> radiatorLocalBounds,
+        List<Bounds> existingLootBounds)
+    {
+        bool isBathroom = roomType == LootRoomType.Bathroom;
+        bool isNarrowHall = !isBathroom &&
+            (roomKey.IndexOf("corridor", StringComparison.OrdinalIgnoreCase) >= 0 ||
+             roomKey.IndexOf("entry_hall", StringComparison.OrdinalIgnoreCase) >= 0);
+
+        float capWidth = isBathroom ? 0.96f : (isNarrowHall ? 1.16f : 1.60f);
+        float capDepth = isBathroom ? 0.58f : (isNarrowHall ? 0.66f : 1.00f);
+
+        // Hard back-wall safety: center sits probeHalfDepth + 0.08m from wall face, so maxDepth <= probeDepth + 0.10m
+        // guarantees NO runtime-selected container can ever clip into its backing wall!
+        float backSafeDepthCap = Mathf.Min(capDepth, probeMetrics.DepthZ + 0.10f);
+
+        Quaternion rot = Quaternion.Euler(0f, yawDegrees, 0f);
+        Vector3 fwd = rot * Vector3.forward;
+        Vector3 right = rot * Vector3.right;
+
+        float minY = localPos.y + 0.05f;
+        float maxY = localPos.y + 1.85f;
+
+        bool IsSpanFree(float testHalfW, float testHalfD)
+        {
+            Vector3 absRight = new Vector3(Mathf.Abs(right.x), 0f, Mathf.Abs(right.z));
+            Vector3 absFwd = new Vector3(Mathf.Abs(fwd.x), 0f, Mathf.Abs(fwd.z));
+            Vector3 sizeXZ = absRight * (testHalfW * 2f) + absFwd * (testHalfD * 2f);
+            Bounds box = new Bounds(
+                new Vector3(localPos.x, (minY + maxY) * 0.5f, localPos.z),
+                new Vector3(Mathf.Max(0.10f, sizeXZ.x), maxY - minY, Mathf.Max(0.10f, sizeXZ.z)));
+
+            if (!IsLocalFootprintInsideRoom(box, roomKey, ox, oz, cs, gw, gd, tiles, rgrid, wallClearanceMargin: 0.10f))
+                return false;
+
+            if (doors != null)
+            {
+                for (int di = 0; di < doors.Count; di++)
+                {
+                    var fd = doors[di];
+                    float cxC = Mathf.Clamp(fd.CenterLocal.x, box.min.x, box.max.x);
+                    float czC = Mathf.Clamp(fd.CenterLocal.z, box.min.z, box.max.z);
+                    if (Vector2.Distance(new Vector2(fd.CenterLocal.x, fd.CenterLocal.z), new Vector2(cxC, czC)) < 0.98f)
+                        return false;
+                    float cxH = Mathf.Clamp(fd.HingeLocal.x, box.min.x, box.max.x);
+                    float czH = Mathf.Clamp(fd.HingeLocal.z, box.min.z, box.max.z);
+                    if (Vector2.Distance(new Vector2(fd.HingeLocal.x, fd.HingeLocal.z), new Vector2(cxH, czH)) < 0.98f)
+                        return false;
                 }
             }
+
+            if (blockedProps != null)
+            {
+                for (int pi = 0; pi < blockedProps.Count; pi++)
+                {
+                    Bounds pb = blockedProps[pi];
+                    pb.Expand(new Vector3(0.08f, 0.02f, 0.08f));
+                    if (box.Intersects(pb)) return false;
+                }
+            }
+
+            if (radiatorLocalBounds != null)
+            {
+                for (int ri = 0; ri < radiatorLocalBounds.Count; ri++)
+                {
+                    if (box.Intersects(radiatorLocalBounds[ri])) return false;
+                }
+            }
+
+            if (existingLootBounds != null)
+            {
+                for (int li = 0; li < existingLootBounds.Count; li++)
+                {
+                    Bounds eb = existingLootBounds[li];
+                    eb.Expand(new Vector3(0.12f, 0.02f, 0.12f));
+                    if (box.Intersects(eb)) return false;
+                }
+            }
+
+            return true;
         }
 
-        if (!hasBounds)
+        float chosenW = probeMetrics.WidthX;
+        float[] widthSteps = { capWidth, 1.32f, 1.18f, 1.06f, 0.96f, 0.86f };
+        for (int i = 0; i < widthSteps.Length; i++)
         {
-            BoxCollider bc = prefab.GetComponent<BoxCollider>();
-            if (bc != null)
+            float w = widthSteps[i];
+            if (w > capWidth + 0.001f || w < probeMetrics.WidthX - 0.001f) continue;
+            if (IsSpanFree(w * 0.5f, probeMetrics.HalfDepthZ))
             {
-                Vector3 scaledSize = Vector3.Scale(bc.size, prefab.transform.localScale);
-                Vector3 scaledCenter = Vector3.Scale(bc.center, prefab.transform.localScale);
-                b = new Bounds(scaledCenter, new Vector3(Mathf.Abs(scaledSize.x), Mathf.Abs(scaledSize.y), Mathf.Abs(scaledSize.z)));
-            }
-            else
-            {
-                b = new Bounds(Vector3.zero, new Vector3(1.10f, 0.75f, 0.78f));
+                chosenW = w;
+                break;
             }
         }
 
-        var metrics = new LootCrateMetrics
+        float chosenD = probeMetrics.DepthZ;
+        float[] depthSteps = { backSafeDepthCap, 0.82f, 0.76f, 0.68f, 0.60f, 0.52f };
+        for (int i = 0; i < depthSteps.Length; i++)
         {
-            WidthX = Mathf.Max(0.40f, b.size.x),
-            DepthZ = Mathf.Max(0.40f, b.size.z),
-            HeightY = Mathf.Max(0.35f, b.size.y),
-            HalfWidthX = Mathf.Max(0.20f, b.extents.x),
-            HalfDepthZ = Mathf.Max(0.20f, b.extents.z),
-            BottomOffset = -b.min.y,
-        };
+            float d = depthSteps[i];
+            if (d > backSafeDepthCap + 0.001f || d < probeMetrics.DepthZ - 0.001f) continue;
+            if (IsSpanFree(chosenW * 0.5f, d * 0.5f))
+            {
+                chosenD = d;
+                break;
+            }
+        }
 
-        if (cache != null) cache[prefabPath] = metrics;
-        return metrics;
+        return (Mathf.Clamp(chosenW, probeMetrics.WidthX, capWidth), Mathf.Clamp(chosenD, probeMetrics.DepthZ, backSafeDepthCap));
+    }
+
+    private static int GenerateAdditionalBuildingCandidateSlots(
+        string buildingId,
+        bool isResidentialArchetype,
+        LootBuildingClass baseBuildingLootClass,
+        Dictionary<string, object> roomsMeta,
+        List<object> floors,
+        float ox,
+        float oz,
+        float cs,
+        float fh,
+        int gw,
+        int gd,
+        float floor0AreaSqm,
+        Dictionary<int, string[][]> floorTilesCache,
+        Dictionary<int, string[][]> floorRoomGridsCache,
+        Dictionary<int, Dictionary<(int, int, string), string>> floorOpeningsCache,
+        Dictionary<int, List<DoorClearanceSpec>> doorClearancesPerFloor,
+        Dictionary<int, HashSet<(int x, int z)>> stairCellsByFloor,
+        Dictionary<int, HashSet<(int x, int z)>> stairEntryLandingCellsByFloor,
+        Dictionary<int, List<Bounds>> fixedPropLocalBoundsPerFloor,
+        Dictionary<int, List<Bounds>> placedPropLocalBoundsPerFloor,
+        Dictionary<int, List<Bounds>> radiatorExclusionBoundsPerFloor,
+        Dictionary<int, List<Vector3>> lootLocalPositionsPerFloor,
+        Dictionary<int, List<Bounds>> lootLocalBoundsPerFloor,
+        List<PendingLootCandidateLocal> pendingLootCandidates)
+    {
+        if (floors == null || floors.Count == 0) return 0;
+
+        int totalWalkableCells = 0;
+        var primaryRooms = new List<(int floorIdx, string roomKey, string rawRoomType, LootBuildingClass bc, LootRoomType rt, List<(int x, int z)> cells, int maxSlots)>();
+        var secondaryRooms = new List<(int floorIdx, string roomKey, string rawRoomType, LootBuildingClass bc, LootRoomType rt, List<(int x, int z)> cells, int maxSlots)>();
+
+        for (int fi = 0; fi < floors.Count; fi++)
+        {
+            var fl = (Dictionary<string, object>)floors[fi];
+            int floorIdx = Int(fl["floorIndex"]);
+            if (!floorTilesCache.TryGetValue(floorIdx, out string[][] tiles) ||
+                !floorRoomGridsCache.TryGetValue(floorIdx, out string[][] rgrid))
+            {
+                continue;
+            }
+
+            var cellsByRoom = new Dictionary<string, List<(int x, int z)>>(StringComparer.Ordinal);
+            for (int z = 0; z < gd; z++)
+            {
+                for (int x = 0; x < gw; x++)
+                {
+                    if (tiles[z][x] != "F") continue;
+                    totalWalkableCells++;
+                    string rk = rgrid[z][x];
+                    if (string.IsNullOrEmpty(rk)) continue;
+                    if (!cellsByRoom.TryGetValue(rk, out var list))
+                    {
+                        list = new List<(int x, int z)>();
+                        cellsByRoom[rk] = list;
+                    }
+                    list.Add((x, z));
+                }
+            }
+
+            var sortedRoomKeys = cellsByRoom.Keys.ToList();
+            sortedRoomKeys.Sort(StringComparer.Ordinal);
+            for (int ri = 0; ri < sortedRoomKeys.Count; ri++)
+            {
+                string rk = sortedRoomKeys[ri];
+                string rawRt = ResolveRoomTypeFromMeta(roomsMeta, rk);
+                string lowerKey = rk.ToLowerInvariant();
+                string lowerType = rawRt.ToLowerInvariant();
+                if (lowerKey.Contains("stairwell") || lowerType.Contains("stairwell") ||
+                    lowerKey.Contains("arcade_porch") || lowerType.Contains("arcade_porch"))
+                {
+                    continue;
+                }
+
+                ResolveSlotClassification(baseBuildingLootClass, rk, rawRt, string.Empty, out LootBuildingClass slotBc, out LootRoomType slotRt);
+                var cells = cellsByRoom[rk];
+                int maxForRoom = (slotRt == LootRoomType.Bathroom || cells.Count <= 3) ? 1 : (cells.Count <= 10 ? 2 : 3);
+                var entry = (floorIdx, rk, rawRt, slotBc, slotRt, cells, maxForRoom);
+
+                bool isSecondary = lowerKey.Contains("corridor") || lowerKey.Contains("entry_hall") ||
+                                   lowerType.Contains("corridor") || lowerType.Contains("entry_hall");
+                if (isSecondary) secondaryRooms.Add(entry);
+                else primaryRooms.Add(entry);
+            }
+        }
+
+        int targetTotalSlots;
+        if (isResidentialArchetype && baseBuildingLootClass == LootBuildingClass.Residential)
+        {
+            if (totalWalkableCells <= 18) targetTotalSlots = 3;
+            else if (totalWalkableCells <= 32) targetTotalSlots = 5;
+            else if (totalWalkableCells <= 48) targetTotalSlots = 6;
+            else targetTotalSlots = 7;
+        }
+        else if (isResidentialArchetype)
+        {
+            targetTotalSlots = Mathf.Clamp(Mathf.RoundToInt(totalWalkableCells / 4.5f) + 1, 3, 7);
+        }
+        else
+        {
+            targetTotalSlots = Mathf.Clamp(Mathf.RoundToInt(totalWalkableCells / 7.5f) + 2, 6, 14);
+        }
+
+        if (pendingLootCandidates.Count >= targetTotalSlots) return 0;
+
+        var mergedPropsByFloor = MergeFloorBoundsDictionaries(fixedPropLocalBoundsPerFloor, placedPropLocalBoundsPerFloor);
+        var slotsPerRoom = new Dictionary<(int, string), int>();
+        for (int i = 0; i < pendingLootCandidates.Count; i++)
+        {
+            var pc = pendingLootCandidates[i];
+            if (!floorRoomGridsCache.TryGetValue(pc.FloorIndex, out string[][] rg)) continue;
+            int gx = Mathf.Clamp(Mathf.FloorToInt((pc.LocalPos.x - ox) / cs), 0, gw - 1);
+            int gz = Mathf.Clamp(Mathf.FloorToInt((pc.LocalPos.z - oz) / cs), 0, gd - 1);
+            string rk = rg[gz][gx];
+            if (!string.IsNullOrEmpty(rk))
+            {
+                var key = (pc.FloorIndex, rk);
+                slotsPerRoom[key] = slotsPerRoom.TryGetValue(key, out int cnt) ? cnt + 1 : 1;
+            }
+        }
+
+        int added = 0;
+        var allRooms = new List<(int floorIdx, string roomKey, string rawRoomType, LootBuildingClass bc, LootRoomType rt, List<(int x, int z)> cells, int maxSlots)>(primaryRooms.Count + secondaryRooms.Count);
+        allRooms.AddRange(primaryRooms);
+        allRooms.AddRange(secondaryRooms);
+
+        var exhaustedRooms = new HashSet<(int, string)>();
+        for (int pass = 0; pass < 3 && pendingLootCandidates.Count < targetTotalSlots; pass++)
+        {
+            bool anyInPass = false;
+            for (int ri = 0; ri < allRooms.Count && pendingLootCandidates.Count < targetTotalSlots; ri++)
+            {
+                var rm = allRooms[ri];
+                var rKey = (rm.floorIdx, rm.roomKey);
+                if (exhaustedRooms.Contains(rKey)) continue;
+                int existingInRoom = slotsPerRoom.TryGetValue(rKey, out int ec) ? ec : 0;
+                if (existingInRoom > pass || existingInRoom >= rm.maxSlots) continue;
+
+                if (!floorTilesCache.TryGetValue(rm.floorIdx, out string[][] tiles) ||
+                    !floorRoomGridsCache.TryGetValue(rm.floorIdx, out string[][] rgrid) ||
+                    !floorOpeningsCache.TryGetValue(rm.floorIdx, out var openings))
+                {
+                    exhaustedRooms.Add(rKey);
+                    continue;
+                }
+
+                float fy = rm.floorIdx * fh;
+                if (!lootLocalPositionsPerFloor.TryGetValue(rm.floorIdx, out var floorLootPos))
+                {
+                    floorLootPos = new List<Vector3>();
+                    lootLocalPositionsPerFloor[rm.floorIdx] = floorLootPos;
+                }
+                if (!lootLocalBoundsPerFloor.TryGetValue(rm.floorIdx, out var floorLootBounds))
+                {
+                    floorLootBounds = new List<Bounds>();
+                    lootLocalBoundsPerFloor[rm.floorIdx] = floorLootBounds;
+                }
+                doorClearancesPerFloor.TryGetValue(rm.floorIdx, out var floorDoors);
+                if (floorDoors == null) floorDoors = new List<DoorClearanceSpec>();
+                mergedPropsByFloor.TryGetValue(rm.floorIdx, out var floorBlockedProps);
+                radiatorExclusionBoundsPerFloor.TryGetValue(rm.floorIdx, out var floorRadExcl);
+
+                var stairClearCenters = new List<Vector3>();
+                if (stairCellsByFloor != null && stairCellsByFloor.TryGetValue(rm.floorIdx, out var scSet))
+                {
+                    foreach (var sc in scSet) stairClearCenters.Add(new Vector3(ox + (sc.x + 0.5f) * cs, fy, oz + (sc.z + 0.5f) * cs));
+                }
+                var stairEntryCenters = new List<Vector3>();
+                if (stairEntryLandingCellsByFloor != null && stairEntryLandingCellsByFloor.TryGetValue(rm.floorIdx, out var seSet))
+                {
+                    foreach (var sec in seSet) stairEntryCenters.Add(new Vector3(ox + (sec.x + 0.5f) * cs, fy, oz + (sec.z + 0.5f) * cs));
+                }
+
+                // Choose seed cell farthest from already placed slots on this floor for natural room spread
+                (int seedX, int seedZ) = rm.cells[0];
+                float bestMinDistSq = -1f;
+                for (int ci = 0; ci < rm.cells.Count; ci++)
+                {
+                    var cell = rm.cells[ci];
+                    float cx = ox + (cell.x + 0.5f) * cs;
+                    float cz = oz + (cell.z + 0.5f) * cs;
+                    float minDSq = floorLootPos.Count == 0 ? 1000f : float.MaxValue;
+                    for (int li = 0; li < floorLootPos.Count; li++)
+                    {
+                        float dx = cx - floorLootPos[li].x;
+                        float dz = cz - floorLootPos[li].z;
+                        float dSq = dx * dx + dz * dz;
+                        if (dSq < minDSq) minDSq = dSq;
+                    }
+                    if (minDSq > bestMinDistSq + 0.01f)
+                    {
+                        bestMinDistSq = minDSq;
+                        seedX = cell.x;
+                        seedZ = cell.z;
+                    }
+                }
+
+                bool isCompact = rm.rt == LootRoomType.Bathroom ||
+                    rm.roomKey.IndexOf("corridor", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    rm.roomKey.IndexOf("entry_hall", StringComparison.OrdinalIgnoreCase) >= 0;
+
+                LootCrateMetrics chosenProbe = isCompact
+                    ? BuildLootProbeMetrics(0.84f, 0.50f, isCompactRoom: true)
+                    : BuildLootProbeMetrics(0.98f, 0.66f, isCompactRoom: false);
+
+                (Vector3 safeLocalPos, float yawDegrees, Bounds placedLocalBounds, bool foundWallSlot) = ResolveSafeLootAnchorLocalPosEx(
+                    seedX, seedZ, rm.roomKey, fy, ox, oz, cs, gw, gd, tiles, rgrid, openings,
+                    floorDoors, stairClearCenters,
+                    floorLootPos, floorLootBounds,
+                    floorBlockedProps, chosenProbe, stairEntryCenters, floorRadExcl,
+                    minLootSpacing: 1.45f, strictOnly: true);
+
+                if (!foundWallSlot && !isCompact)
+                {
+                    chosenProbe = BuildLootProbeMetrics(0.78f, 0.46f, isCompactRoom: true);
+                    (safeLocalPos, yawDegrees, placedLocalBounds, foundWallSlot) = ResolveSafeLootAnchorLocalPosEx(
+                        seedX, seedZ, rm.roomKey, fy, ox, oz, cs, gw, gd, tiles, rgrid, openings,
+                        floorDoors, stairClearCenters,
+                        floorLootPos, floorLootBounds,
+                        floorBlockedProps, chosenProbe, stairEntryCenters, floorRadExcl,
+                        minLootSpacing: 1.45f, strictOnly: true);
+                }
+
+                if (!foundWallSlot)
+                {
+                    exhaustedRooms.Add(rKey);
+                    continue;
+                }
+
+                (float maxFpW, float maxFpD) = ComputeClearWallFootprint(
+                    safeLocalPos, yawDegrees, rm.roomKey, rm.rt, chosenProbe,
+                    ox, oz, cs, gw, gd, tiles, rgrid,
+                    floorDoors, floorBlockedProps, floorRadExcl, floorLootBounds);
+
+                pendingLootCandidates.Add(new PendingLootCandidateLocal
+                {
+                    FloorIndex = rm.floorIdx,
+                    BuildingClass = rm.bc,
+                    RoomType = rm.rt,
+                    LocalPos = safeLocalPos,
+                    LocalYawDegrees = yawDegrees,
+                    MaxFootprintWidth = maxFpW,
+                    MaxFootprintDepth = maxFpD,
+                    AllowPrivateSafe = ShouldAllowPrivateSafe(buildingId, rm.bc, rm.rt, floors.Count, floor0AreaSqm),
+                    DisplayContextLabel = FormatRoomContextLabel(rm.rt, rm.rawRoomType, rm.roomKey)
+                });
+                floorLootPos.Add(safeLocalPos);
+                floorLootBounds.Add(placedLocalBounds);
+                slotsPerRoom[rKey] = existingInRoom + 1;
+                added++;
+                anyInPass = true;
+            }
+            if (!anyInPass) break;
+        }
+
+        return added;
+    }
+
+    private static void EmitPendingLootCandidatesToWorld(
+        string rootName,
+        LootBuildingClass baseBuildingLootClass,
+        Transform buildingTransform,
+        float buildingYawDegrees,
+        List<PendingLootCandidateLocal> pendingLootCandidates,
+        List<MapLootCandidateSlot> outLootCandidateSlots,
+        Dictionary<string, LootBuildingClass> outBuildingLootClassMap)
+    {
+        if (outBuildingLootClassMap != null)
+        {
+            outBuildingLootClassMap[rootName] = baseBuildingLootClass;
+        }
+        if (outLootCandidateSlots == null || pendingLootCandidates == null) return;
+
+        for (int i = 0; i < pendingLootCandidates.Count; i++)
+        {
+            PendingLootCandidateLocal pc = pendingLootCandidates[i];
+            outLootCandidateSlots.Add(new MapLootCandidateSlot
+            {
+                SlotId = 0, // Assigned deterministically in FinalizeDeterministicLootCandidateSlots
+                BuildingId = rootName,
+                BuildingClass = (int)pc.BuildingClass,
+                RoomType = (int)pc.RoomType,
+                WorldPosition = buildingTransform.TransformPoint(pc.LocalPos),
+                YawDegrees = Mathf.Repeat(buildingYawDegrees + pc.LocalYawDegrees, 360f),
+                MaxFootprintWidth = pc.MaxFootprintWidth,
+                MaxFootprintDepth = pc.MaxFootprintDepth,
+                AllowedVisualKindsMask = 0u,
+                IsOutdoorCurated = false,
+                AllowPrivateSafe = pc.AllowPrivateSafe,
+                DisplayContextLabel = pc.DisplayContextLabel ?? string.Empty
+            });
+        }
+    }
+
+    private static List<MapLootCandidateSlot> FinalizeDeterministicLootCandidateSlots(
+        List<MapLootCandidateSlot> buildingSlots,
+        List<MapLootCandidateSlot> outdoorSlots)
+    {
+        var combined = new List<MapLootCandidateSlot>((buildingSlots?.Count ?? 0) + (outdoorSlots?.Count ?? 0));
+
+        if (buildingSlots != null && buildingSlots.Count > 0)
+        {
+            var sortedBuildings = new List<MapLootCandidateSlot>(buildingSlots);
+            sortedBuildings.Sort((a, b) =>
+            {
+                int c = string.CompareOrdinal(a.BuildingId ?? string.Empty, b.BuildingId ?? string.Empty);
+                if (c != 0) return c;
+                c = a.WorldPosition.y.CompareTo(b.WorldPosition.y);
+                if (c != 0) return c;
+                c = a.WorldPosition.x.CompareTo(b.WorldPosition.x);
+                if (c != 0) return c;
+                c = a.WorldPosition.z.CompareTo(b.WorldPosition.z);
+                if (c != 0) return c;
+                return string.CompareOrdinal(a.DisplayContextLabel ?? string.Empty, b.DisplayContextLabel ?? string.Empty);
+            });
+
+            if (sortedBuildings.Count > 8000)
+            {
+                Debug.LogWarning($"[WorldCompilerEditor] Building loot candidate slot count ({sortedBuildings.Count}) exceeds 1000..8999 band; clamping to 8000.");
+            }
+            int limit = Mathf.Min(sortedBuildings.Count, 8000);
+            for (int i = 0; i < limit; i++)
+            {
+                MapLootCandidateSlot s = sortedBuildings[i];
+                s.SlotId = 1000 + i;
+                combined.Add(s);
+            }
+        }
+
+        if (outdoorSlots != null && outdoorSlots.Count > 0)
+        {
+            var sortedOutdoor = new List<MapLootCandidateSlot>(outdoorSlots);
+            sortedOutdoor.Sort((a, b) =>
+            {
+                int c = a.BuildingClass.CompareTo(b.BuildingClass);
+                if (c != 0) return c;
+                c = string.CompareOrdinal(a.BuildingId ?? string.Empty, b.BuildingId ?? string.Empty);
+                if (c != 0) return c;
+                c = a.WorldPosition.x.CompareTo(b.WorldPosition.x);
+                if (c != 0) return c;
+                return a.WorldPosition.z.CompareTo(b.WorldPosition.z);
+            });
+
+            for (int i = 0; i < sortedOutdoor.Count; i++)
+            {
+                MapLootCandidateSlot s = sortedOutdoor[i];
+                s.SlotId = 9000 + i;
+                s.IsOutdoorCurated = true;
+                combined.Add(s);
+            }
+        }
+
+        return combined;
     }
 
     private static string OppositeDir(string dir)
@@ -7250,7 +8084,7 @@ public static class WorldCompilerEditor
         return true;
     }
 
-    private static (Vector3 localPos, float yawDegrees, Bounds placedLocalBounds) ResolveSafeLootAnchorLocalPos(
+    private static (Vector3 localPos, float yawDegrees, Bounds placedLocalBounds, bool foundWallSlot) ResolveSafeLootAnchorLocalPosEx(
         int ax,
         int az,
         string anchorRoom,
@@ -7270,7 +8104,9 @@ public static class WorldCompilerEditor
         List<Bounds> fixedPropLocalBounds,
         LootCrateMetrics metrics,
         List<Vector3> stairEntryCenters = null,
-        List<Bounds> radiatorLocalBounds = null)
+        List<Bounds> radiatorLocalBounds = null,
+        float minLootSpacing = 1.45f,
+        bool strictOnly = false)
     {
         const float wallBreathingMargin = 0.08f;
         Vector3 fallback = new Vector3(ox + (ax + 0.5f) * cs, fy, oz + (az + 0.5f) * cs);
@@ -7368,10 +8204,10 @@ public static class WorldCompilerEditor
                 }
             }
 
-            // Avoid overlap with already-placed loot crates (>= 1.25m center spacing + AABB breathing room)
+            // Avoid overlap with already-placed loot slots (>= minLootSpacing center spacing + AABB breathing room)
             for (int i = 0; i < existingLoots.Count; i++)
             {
-                if (Vector2.Distance(new Vector2(cand.x, cand.z), new Vector2(existingLoots[i].x, existingLoots[i].z)) < 1.25f)
+                if (Vector2.Distance(new Vector2(cand.x, cand.z), new Vector2(existingLoots[i].x, existingLoots[i].z)) < minLootSpacing)
                     return false;
             }
             if (existingLootBounds != null)
@@ -7434,7 +8270,7 @@ public static class WorldCompilerEditor
 
         float[] wallLateralShifts = { 0f, -0.22f, 0.22f };
 
-        foreach (bool strict in new[] { true, false })
+        foreach (bool strict in strictOnly ? new[] { true } : new[] { true, false })
         {
             bool foundAny = false;
             float bestScore = float.NegativeInfinity;
@@ -7540,8 +8376,13 @@ public static class WorldCompilerEditor
 
             if (foundAny)
             {
-                return (bestPos, bestYaw, bestBounds);
+                return (bestPos, bestYaw, bestBounds, true);
             }
+        }
+
+        if (strictOnly)
+        {
+            return (fallback, 0f, fallbackBounds, false);
         }
 
         // Priority 3: Center fallback ONLY if literally zero wall/corner spots exist anywhere in the room
@@ -7552,12 +8393,12 @@ public static class WorldCompilerEditor
                 Vector3 cc = new Vector3(ox + (cell.x + 0.5f) * cs, fy, oz + (cell.z + 0.5f) * cs);
                 if (IsValidLootCand(cc, 0f, strict, out Bounds candBox))
                 {
-                    return (cc, 0f, candBox);
+                    return (cc, 0f, candBox, false);
                 }
             }
         }
 
-        return (fallback, 0f, fallbackBounds);
+        return (fallback, 0f, fallbackBounds, false);
     }
 
     private static void PopulateSafeGenericInteriorProps(
@@ -20104,7 +20945,9 @@ public static class WorldCompilerEditor
         int seed,
         out List<OutdoorLootCrateAnchor> outCrateAnchors,
         out List<LooseWorldItemAnchor> outLooseAnchors,
-        SectorFeaturesData sectorFeatures = null)
+        out List<MapLootCandidateSlot> outOutdoorCandidateSlots,
+        SectorFeaturesData sectorFeatures = null,
+        Dictionary<string, LootBuildingClass> buildingLootClassMap = null)
     {
         Physics.SyncTransforms();
         var crateAnchors = new List<OutdoorLootCrateAnchor>(44);
@@ -20490,6 +21333,10 @@ public static class WorldCompilerEditor
         {
             GameObject poi = allPois[bi].gameObject;
             string bId = poi.name.StartsWith("Compiled_", StringComparison.Ordinal) ? poi.name.Substring("Compiled_".Length) : poi.name;
+            bool isWalkableHouse = poi.name.StartsWith("Walkable_", StringComparison.Ordinal);
+            LootBuildingClass bLootClass = (buildingLootClassMap != null && buildingLootClassMap.TryGetValue(poi.name, out LootBuildingClass mappedBc))
+                ? mappedBc
+                : ResolveBuildingLootClass(poi.name, isWalkableHouse, null);
             Transform structRoot = poi.transform.Find("Structure");
             Transform propsRoot = poi.transform.Find("InteriorProps");
             Transform lootRoot = poi.transform.Find("InteriorLoot");
@@ -20629,6 +21476,7 @@ public static class WorldCompilerEditor
                     YawDegrees = (float)(rng.NextDouble() * 360.0),
                     BuildingId = bId,
                     SectorRiskTier = sectorRiskTier,
+                    BuildingClass = (int)bLootClass,
                 });
                 counterAdded++;
             }
@@ -20704,6 +21552,7 @@ public static class WorldCompilerEditor
                         YawDegrees = (float)(rng.NextDouble() * 360.0),
                         BuildingId = bId,
                         SectorRiskTier = sectorRiskTier,
+                        BuildingClass = (int)bLootClass,
                     });
                     break;
                 }
@@ -20860,15 +21709,231 @@ public static class WorldCompilerEditor
             Debug.LogWarning($"[WorldCompilerEditor] Rejected {rejectedLoose} loose item anchor(s) failing final object-clearance audit ({sectorId}).");
         }
 
+        // Curated logical outdoor container candidate slots (6-12 per sector: Checkpoint / ConstructionLoading / GardenShed ONLY;
+        // _spawnOutdoorCrates remains false per Issue #61 so zero random meadow crates ever spawn!)
+        List<MapLootCandidateSlot> outdoorCandidateSlots = BuildCuratedOutdoorCandidateSlots(
+            roadsideProps,
+            industrialProps,
+            gardenProps,
+            allPois,
+            worldSize,
+            terrain,
+            TryGroundOutdoorPoint,
+            ComputePropWorldBounds,
+            IsFarEnough);
+
         outCrateAnchors = crateAnchors;
         outLooseAnchors = looseAnchors;
+        outOutdoorCandidateSlots = outdoorCandidateSlots;
+    }
+
+    private delegate bool TryGroundOutdoorDelegate(
+        Vector2 pt,
+        float halfW,
+        float halfD,
+        float yawDeg,
+        float minSpawnDist,
+        float minExfilDist,
+        float minRoadEdgePad,
+        out Vector3 groundedPos);
+
+    private static List<MapLootCandidateSlot> BuildCuratedOutdoorCandidateSlots(
+        List<(Transform tr, string label)> roadsideProps,
+        List<(Transform tr, string label)> industrialProps,
+        List<(Transform tr, string label)> gardenProps,
+        BuildingEnemySpawnZone[] allPois,
+        float worldSize,
+        Terrain terrain,
+        TryGroundOutdoorDelegate tryGround,
+        Func<Transform, Bounds> computeBounds,
+        Func<Vector2, List<Vector2>, float, bool> isFarEnough)
+    {
+        const int maxTotalCurated = 12;
+        const float minOutdoorSlotSpacing = 8.0f;
+        var slots = new List<MapLootCandidateSlot>(maxTotalCurated);
+        var placedXZ = new List<Vector2>(maxTotalCurated);
+        Vector2[] cardinals = { Vector2.right, Vector2.left, Vector2.up, Vector2.down };
+
+        bool TryAddCuratedSlot(
+            Vector2 candXZ,
+            float yawDeg,
+            float minRoadPad,
+            LootBuildingClass bc,
+            LootRoomType rt,
+            string categoryTag,
+            string displayLabel)
+        {
+            if (slots.Count >= maxTotalCurated) return false;
+            if (!isFarEnough(candXZ, placedXZ, minOutdoorSlotSpacing)) return false;
+            if (!tryGround(candXZ, 0.64f, 0.46f, yawDeg, 16f, 12f, minRoadPad, out Vector3 grounded)) return false;
+
+            float slopeDeg = Vector3.Angle(Vector3.up, terrain.terrainData.GetInterpolatedNormal(grounded.x / worldSize, grounded.z / worldSize));
+            if (slopeDeg > 18f) return false;
+
+            placedXZ.Add(new Vector2(grounded.x, grounded.z));
+            slots.Add(new MapLootCandidateSlot
+            {
+                SlotId = 0, // Assigned deterministically in FinalizeDeterministicLootCandidateSlots (9000+)
+                BuildingId = $"Outdoor_{categoryTag}_{slots.Count:00}",
+                BuildingClass = (int)bc,
+                RoomType = (int)rt,
+                WorldPosition = grounded,
+                YawDegrees = Mathf.Repeat(yawDeg, 360f),
+                MaxFootprintWidth = 1.30f,
+                MaxFootprintDepth = 0.90f,
+                AllowedVisualKindsMask = 0u,
+                IsOutdoorCurated = true,
+                AllowPrivateSafe = false,
+                DisplayContextLabel = displayLabel
+            });
+            return true;
+        }
+
+        int TryFillFromFilteredProps(
+            List<(Transform tr, string label)> source,
+            Func<string, string, bool> filter,
+            int maxForBucket,
+            float minRoadPad,
+            LootBuildingClass bc,
+            LootRoomType rt,
+            string categoryTag,
+            string fallbackLabel)
+        {
+            int added = 0;
+            if (source == null) return 0;
+            for (int i = 0; i < source.Count && added < maxForBucket && slots.Count < maxTotalCurated; i++)
+            {
+                Transform tr = source[i].tr;
+                if (tr == null) continue;
+                string propName = tr.name;
+                string propLabel = source[i].label ?? string.Empty;
+                if (!filter(propName, propLabel)) continue;
+
+                Bounds b = computeBounds(tr);
+                Vector2 center = new Vector2(b.center.x, b.center.z);
+                float extX = Mathf.Max(0.45f, b.extents.x);
+                float extZ = Mathf.Max(0.45f, b.extents.z);
+                for (int di = 0; di < cardinals.Length; di++)
+                {
+                    Vector2 dir = cardinals[(di + i) % cardinals.Length];
+                    float reach = (Mathf.Abs(dir.x) > 0.5f ? extX : extZ) + 1.55f;
+                    Vector2 cand = center + dir * reach;
+                    float yaw = Mathf.Atan2(dir.x, dir.y) * Mathf.Rad2Deg;
+                    if (TryAddCuratedSlot(cand, yaw, minRoadPad, bc, rt, categoryTag, string.IsNullOrEmpty(propLabel) ? fallbackLabel : propLabel))
+                    {
+                        added++;
+                        break;
+                    }
+                }
+            }
+            return added;
+        }
+
+        int TryFillFromPoiCourtyards(
+            Func<string, bool> poiFilter,
+            int maxToAdd,
+            float minRoadPad,
+            LootBuildingClass bc,
+            LootRoomType rt,
+            string categoryTag,
+            string label)
+        {
+            int added = 0;
+            if (allPois == null || maxToAdd <= 0) return 0;
+            for (int i = 0; i < allPois.Length && added < maxToAdd && slots.Count < maxTotalCurated; i++)
+            {
+                GameObject poi = allPois[i].gameObject;
+                string lower = poi.name.ToLowerInvariant();
+                if (!poiFilter(lower)) continue;
+                Bounds b = computeBounds(poi.transform);
+                Vector2 center = new Vector2(b.center.x, b.center.z);
+                float extX = Mathf.Max(2.0f, b.extents.x);
+                float extZ = Mathf.Max(2.0f, b.extents.z);
+                for (int di = 0; di < cardinals.Length; di++)
+                {
+                    Vector2 dir = cardinals[(di + i) % cardinals.Length];
+                    float reach = (Mathf.Abs(dir.x) > 0.5f ? extX : extZ) + 2.4f;
+                    Vector2 cand = center + dir * reach;
+                    float yaw = Mathf.Atan2(dir.x, dir.y) * Mathf.Rad2Deg;
+                    if (TryAddCuratedSlot(cand, yaw, minRoadPad, bc, rt, categoryTag, label))
+                    {
+                        added++;
+                        break;
+                    }
+                }
+            }
+            return added;
+        }
+
+        // 1. OutdoorCheckpoint: road barricades, warning barriers & security/checkpoint courtyards
+        int checkpointCount = TryFillFromFilteredProps(
+            roadsideProps,
+            (n, lbl) => n.StartsWith("WarnBarrier_", StringComparison.Ordinal) || n.StartsWith("Barricade_", StringComparison.Ordinal) || lbl.IndexOf("Sperrposten", StringComparison.OrdinalIgnoreCase) >= 0,
+            maxForBucket: 4,
+            minRoadPad: 1.4f,
+            LootBuildingClass.OutdoorCheckpoint,
+            LootRoomType.OutdoorCheckpoint,
+            "Checkpoint",
+            "Sperrposten");
+        if (checkpointCount < 3)
+        {
+            TryFillFromPoiCourtyards(
+                n => n.Contains("wachposten") || n.Contains("nordtor_wache") || n.Contains("checkpoint") ||
+                     n.Contains("b54_rastposten") || n.Contains("werkstor") || n.Contains("bahnuebergang_wache"),
+                maxToAdd: 3 - checkpointCount,
+                minRoadPad: 1.5f,
+                LootBuildingClass.OutdoorCheckpoint,
+                LootRoomType.OutdoorCheckpoint,
+                "Checkpoint",
+                "Wachposten-Außenlager");
+        }
+
+        // 2. OutdoorConstructionLoading: shipping containers, pallets & industrial/rail/workshop loading yards
+        int loadingCount = TryFillFromFilteredProps(
+            industrialProps,
+            (n, _) => n.StartsWith("InfillContainer_", StringComparison.Ordinal) || n.StartsWith("IndPallet_", StringComparison.Ordinal),
+            maxForBucket: 4,
+            minRoadPad: 2.2f,
+            LootBuildingClass.OutdoorConstructionLoading,
+            LootRoomType.OutdoorLoading,
+            "Loading",
+            "Laderampe / Hof");
+        if (loadingCount < 3)
+        {
+            TryFillFromPoiCourtyards(
+                n => n.Contains("werkstatt") || n.Contains("gueterabfertigung") || n.Contains("spedition") ||
+                     n.Contains("lokschuppen") || n.Contains("rangierhalle") || n.Contains("klaerwerk") ||
+                     n.Contains("gefahrstoff_lager") || n.Contains("reaktorhalle") || n.Contains("schlammhalle") ||
+                     n.Contains("garagenhof"),
+                maxToAdd: 3 - loadingCount,
+                minRoadPad: 2.2f,
+                LootBuildingClass.OutdoorConstructionLoading,
+                LootRoomType.OutdoorLoading,
+                "Loading",
+                "Hof-Ladezone");
+        }
+
+        // 3. OutdoorGardenShed: residential/allotment garden sheds (strictly inside lot/yard, never on roads or rivers!)
+        TryFillFromFilteredProps(
+            gardenProps,
+            (n, _) => n.StartsWith("GardenShed_", StringComparison.Ordinal) || n.StartsWith("AllotmentShed_", StringComparison.Ordinal) || n.StartsWith("BlockShed_", StringComparison.Ordinal),
+            maxForBucket: 4,
+            minRoadPad: 2.8f,
+            LootBuildingClass.OutdoorGardenShed,
+            LootRoomType.OutdoorShed,
+            "GardenShed",
+            "Gartenschuppen");
+
+        return slots;
     }
 
     private static LargeMapWorldRuntime ConfigureLargeMapRuntime(
         Dictionary<string, object> world,
         Terrain terrain,
         List<OutdoorLootCrateAnchor> outdoorCrateAnchors,
-        List<LooseWorldItemAnchor> looseItemAnchors)
+        List<LooseWorldItemAnchor> looseItemAnchors,
+        List<MapLootCandidateSlot> lootCandidateSlots,
+        GameObject[] lootContainerPrefabs)
     {
         var go = new GameObject("LargeMapWorldRuntime");
         var rt = go.AddComponent<LargeMapWorldRuntime>();
@@ -20980,7 +22045,50 @@ public static class WorldCompilerEditor
                 elem.FindPropertyRelative("YawDegrees").floatValue = la.YawDegrees;
                 elem.FindPropertyRelative("BuildingId").stringValue = la.BuildingId ?? string.Empty;
                 elem.FindPropertyRelative("SectorRiskTier").intValue = la.SectorRiskTier;
+                SerializedProperty bcProp = elem.FindPropertyRelative("BuildingClass");
+                if (bcProp != null) bcProp.intValue = la.BuildingClass;
             }
+        }
+
+        SerializedProperty candidateSlotsProp = so.FindProperty("_lootCandidateSlots");
+        if (candidateSlotsProp != null && lootCandidateSlots != null)
+        {
+            candidateSlotsProp.ClearArray();
+            for (int i = 0; i < lootCandidateSlots.Count; i++)
+            {
+                MapLootCandidateSlot cs = lootCandidateSlots[i];
+                candidateSlotsProp.InsertArrayElementAtIndex(i);
+                SerializedProperty elem = candidateSlotsProp.GetArrayElementAtIndex(i);
+                elem.FindPropertyRelative("SlotId").intValue = cs.SlotId;
+                elem.FindPropertyRelative("BuildingId").stringValue = cs.BuildingId ?? string.Empty;
+                elem.FindPropertyRelative("BuildingClass").intValue = cs.BuildingClass;
+                elem.FindPropertyRelative("RoomType").intValue = cs.RoomType;
+                elem.FindPropertyRelative("WorldPosition").vector3Value = cs.WorldPosition;
+                elem.FindPropertyRelative("YawDegrees").floatValue = cs.YawDegrees;
+                elem.FindPropertyRelative("MaxFootprintWidth").floatValue = cs.MaxFootprintWidth;
+                elem.FindPropertyRelative("MaxFootprintDepth").floatValue = cs.MaxFootprintDepth;
+                elem.FindPropertyRelative("AllowedVisualKindsMask").uintValue = cs.AllowedVisualKindsMask;
+                elem.FindPropertyRelative("IsOutdoorCurated").boolValue = cs.IsOutdoorCurated;
+                elem.FindPropertyRelative("AllowPrivateSafe").boolValue = cs.AllowPrivateSafe;
+                elem.FindPropertyRelative("DisplayContextLabel").stringValue = cs.DisplayContextLabel ?? string.Empty;
+            }
+        }
+
+        SerializedProperty prefabsProp = so.FindProperty("_lootContainerPrefabs");
+        if (prefabsProp != null && lootContainerPrefabs != null)
+        {
+            prefabsProp.ClearArray();
+            for (int i = 0; i < lootContainerPrefabs.Length; i++)
+            {
+                prefabsProp.InsertArrayElementAtIndex(i);
+                prefabsProp.GetArrayElementAtIndex(i).objectReferenceValue = lootContainerPrefabs[i];
+            }
+        }
+
+        SerializedProperty lootConfigJsonProp = so.FindProperty("_lootSystemConfigJson");
+        if (lootConfigJsonProp != null)
+        {
+            lootConfigJsonProp.objectReferenceValue = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/_Project/Data/loot_system.json");
         }
 
         so.ApplyModifiedPropertiesWithoutUndo();
@@ -21946,276 +23054,6 @@ public static class WorldCompilerEditor
         mod.applyToChildren = true;
         mod.ignoreFromBuild = false;
         EditorUtility.SetDirty(mod);
-    }
-
-    private static bool IsHighValueWeaponOrTechPoi(string buildingId)
-    {
-        if (string.IsNullOrEmpty(buildingId)) return false;
-        return buildingId.IndexOf("wachposten", StringComparison.OrdinalIgnoreCase) >= 0 ||
-               buildingId.IndexOf("nordtor_wache", StringComparison.OrdinalIgnoreCase) >= 0 ||
-               buildingId.IndexOf("rathaus", StringComparison.OrdinalIgnoreCase) >= 0 ||
-               buildingId.IndexOf("apotheke", StringComparison.OrdinalIgnoreCase) >= 0 ||
-               buildingId.IndexOf("arztpraxis", StringComparison.OrdinalIgnoreCase) >= 0 ||
-               buildingId.IndexOf("sanitaetsstation", StringComparison.OrdinalIgnoreCase) >= 0 ||
-               buildingId.IndexOf("lazarett", StringComparison.OrdinalIgnoreCase) >= 0 ||
-               buildingId.IndexOf("nahkauf", StringComparison.OrdinalIgnoreCase) >= 0 ||
-               buildingId.IndexOf("postamt", StringComparison.OrdinalIgnoreCase) >= 0 ||
-               buildingId.IndexOf("werkstatt", StringComparison.OrdinalIgnoreCase) >= 0 ||
-               buildingId.IndexOf("trafo", StringComparison.OrdinalIgnoreCase) >= 0 ||
-               buildingId.IndexOf("eisenwaren", StringComparison.OrdinalIgnoreCase) >= 0 ||
-               buildingId.IndexOf("garagenhof", StringComparison.OrdinalIgnoreCase) >= 0;
-    }
-
-    private static void SpawnLootCrateFromAnchor(
-        Transform lootRoot,
-        string buildingId,
-        string kind,
-        string label,
-        Vector3 localPos,
-        float yawDegrees,
-        LootCrateMetrics crateMetrics,
-        int floorIdx,
-        ref int medCrateOrdinal,
-        ref int techVehicleOrdinal,
-        ref int techHighValueOrdinal,
-        ref int techStandardOrdinal,
-        ref int supplyCrateOrdinal,
-        string resolvedAssetPath = null,
-        Dictionary<string, Material> mats = null)
-    {
-        string prefabPath;
-        string itemId;
-        int qty;
-        bool preferSecure = false;
-
-        if (kind == "LOOT_MED")
-        {
-            prefabPath = $"{PrefabRoot}/Interactables/LootCrate_Med.prefab";
-            bool isAntidote = label.IndexOf("Gegenmittel", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                              label.IndexOf("Antidot", StringComparison.OrdinalIgnoreCase) >= 0;
-            if (isAntidote)
-            {
-                itemId = "med_antidote";
-                qty = 1;
-                preferSecure = true;
-            }
-            else
-            {
-                // Deterministic round-robin (avoids per-process GetHashCode() drift)
-                int medBucket = (medCrateOrdinal++) % 3;
-                if (medBucket == 0)
-                {
-                    itemId = "med_bandage";
-                    qty = 2;
-                }
-                else if (medBucket == 1)
-                {
-                    itemId = "loot_med_kit";
-                    qty = 1;
-                }
-                else
-                {
-                    itemId = "loot_med_supplies";
-                    qty = 2;
-                }
-            }
-        }
-        else if (kind == "LOOT_TECH")
-        {
-            prefabPath = $"{PrefabRoot}/Interactables/LootCrate_Tech.prefab";
-            bool isVehicleSpot = label.IndexOf("KFZ", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                                 label.IndexOf("Garage", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                                 label.IndexOf("Werkstatt", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                                 label.IndexOf("Fahrzeug", StringComparison.OrdinalIgnoreCase) >= 0;
-            if (isVehicleSpot && ((techVehicleOrdinal++) % 2 == 0))
-            {
-                itemId = "loot_vehicle_parts";
-                qty = 1;
-            }
-            else if (IsHighValueWeaponOrTechPoi(buildingId))
-            {
-                // High-value POIs (police, townhall, pharmacy, commercial, workshop, industrial)
-                // deterministically distribute all 7 Sprint 4 firearms & base weapon attachments
-                // across the 2–4 crates/building cap (loot_electronics stays guaranteed in standard tech crates).
-                int hvBucket = (techHighValueOrdinal++) % 7;
-                switch (hvBucket)
-                {
-                    case 0:
-                        itemId = "gun_smg_9mm";
-                        qty = 1;
-                        break;
-                    case 1:
-                        itemId = "mod_suppressor";
-                        qty = 1;
-                        preferSecure = true;
-                        break;
-                    case 2:
-                        itemId = "gun_shotgun_12g";
-                        qty = 1;
-                        break;
-                    case 3:
-                        itemId = "mod_red_dot";
-                        qty = 1;
-                        preferSecure = true;
-                        break;
-                    case 4:
-                        itemId = "gun_carbine_556";
-                        qty = 1;
-                        break;
-                    case 5:
-                        itemId = "mod_extended_mag";
-                        qty = 1;
-                        preferSecure = true;
-                        break;
-                    default:
-                        itemId = "mod_tactical_light";
-                        qty = 1;
-                        preferSecure = true;
-                        break;
-                }
-            }
-            else
-            {
-                int stdBucket = (techStandardOrdinal++) % 3;
-                if (stdBucket == 0)
-                {
-                    itemId = "loot_vehicle_parts";
-                    qty = 1;
-                }
-                else if (stdBucket == 1)
-                {
-                    itemId = "loot_electronics";
-                    qty = 2;
-                }
-                else
-                {
-                    itemId = "loot_scrap_metal";
-                    qty = 3;
-                }
-            }
-        }
-        else
-        {
-            prefabPath = $"{PrefabRoot}/Interactables/LootCrate_Supply.prefab";
-            // Deterministic round-robin ensures every sector contains the full survival, ammo & melee loot pool
-            int bucket = (supplyCrateOrdinal++) % 9;
-            switch (bucket)
-            {
-                case 0:
-                    itemId = "loot_water_bottle";
-                    qty = 2;
-                    break;
-                case 1:
-                    itemId = "loot_canned_food";
-                    qty = 2;
-                    break;
-                case 2:
-                    itemId = "med_bandage";
-                    qty = 2;
-                    break;
-                case 3:
-                    itemId = "ammo_9mm";
-                    qty = 14;
-                    break;
-                case 4:
-                    itemId = "loot_scrap_metal";
-                    qty = 3;
-                    break;
-                case 5:
-                    itemId = "ammo_12g";
-                    qty = 8;
-                    break;
-                case 6:
-                    itemId = "melee_combat_knife";
-                    qty = 1;
-                    break;
-                case 7:
-                    itemId = "ammo_556";
-                    qty = 16;
-                    break;
-                default:
-                    itemId = "melee_fire_axe";
-                    qty = 1;
-                    break;
-            }
-        }
-
-        bool usePropLootFbx = !string.IsNullOrEmpty(resolvedAssetPath) &&
-                              resolvedAssetPath.EndsWith(".fbx", StringComparison.OrdinalIgnoreCase) &&
-                              File.Exists(resolvedAssetPath);
-        GameObject inst;
-        if (usePropLootFbx)
-        {
-            // Issue #188: Load the realistic single-mesh Prop_Loot_*.fbx (pivot minY=0, front +Z) with shared 2K Mat_Prop_Loot_Atlas!
-            GameObject fbxAsset = AssetDatabase.LoadAssetAtPath<GameObject>(resolvedAssetPath);
-            if (fbxAsset == null) throw new Exception($"Missing Prop_Loot FBX asset: {resolvedAssetPath}");
-            inst = (GameObject)PrefabUtility.InstantiatePrefab(fbxAsset, lootRoot);
-            inst.name = $"Loot_{floorIdx}_{label.Replace(" ", "_")}";
-            inst.transform.localPosition = new Vector3(localPos.x, localPos.y + crateMetrics.BottomOffset + 0.004f, localPos.z);
-            inst.transform.localRotation = Quaternion.Euler(0f, yawDegrees, 0f);
-
-            Material lootAtlasMat = (mats != null && mats.TryGetValue(LootContainerVisualResolver.AtlasMaterialName, out Material lam) && lam != null)
-                ? lam
-                : AssetDatabase.LoadAssetAtPath<Material>($"{MatRoot}/{LootContainerVisualResolver.AtlasMaterialName}.mat");
-
-            foreach (MeshRenderer mr in inst.GetComponentsInChildren<MeshRenderer>(true))
-            {
-                if (lootAtlasMat != null)
-                {
-                    var sm = new Material[Mathf.Max(1, mr.sharedMaterials.Length)];
-                    for (int si = 0; si < sm.Length; si++) sm[si] = lootAtlasMat;
-                    mr.sharedMaterials = sm;
-                }
-                mr.shadowCastingMode = ShadowCastingMode.On;
-                mr.receiveShadows = true;
-            }
-            foreach (BoxCollider oldBc in inst.GetComponents<BoxCollider>())
-            {
-                UnityEngine.Object.DestroyImmediate(oldBc);
-            }
-            AttachConcaveSubmeshColliders(inst, colliderLayer: 0);
-            // Do NOT call ReplaceWallOuterMaterial("Mat_WoodWeathered", ...) on Prop_Loot_* — they share Mat_Prop_Loot_Atlas!
-            MarkNotWalkableNavMeshModifier(inst);
-
-            LootContainerInteractable fbxLci = inst.GetComponent<LootContainerInteractable>();
-            if (fbxLci == null) fbxLci = inst.AddComponent<LootContainerInteractable>();
-            {
-                var so = new SerializedObject(fbxLci);
-                so.FindProperty("_containerLabel").stringValue = label;
-                so.FindProperty("_itemId").stringValue = itemId;
-                so.FindProperty("_quantity").intValue = qty;
-                so.FindProperty("_preferSecureContainer").boolValue = preferSecure;
-                so.ApplyModifiedPropertiesWithoutUndo();
-            }
-            return;
-        }
-
-        GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
-        if (prefab == null) throw new Exception($"Missing ZSE loot prefab: {prefabPath}");
-
-        inst = (GameObject)PrefabUtility.InstantiatePrefab(prefab, lootRoot);
-        inst.name = $"Loot_{floorIdx}_{label.Replace(" ", "_")}";
-        inst.transform.localPosition = new Vector3(localPos.x, localPos.y + crateMetrics.BottomOffset + 0.005f, localPos.z);
-        inst.transform.localRotation = Quaternion.Euler(0f, yawDegrees, 0f);
-        Material interiorWoodMat = AssetDatabase.LoadAssetAtPath<Material>($"{MatRoot}/Mat_Furn_OakWood.mat")
-            ?? AssetDatabase.LoadAssetAtPath<Material>($"{MatRoot}/Mat_Trim_WarmWood.mat")
-            ?? AssetDatabase.LoadAssetAtPath<Material>($"{MatRoot}/Mat_Interior_WoodFloor.mat");
-        if (interiorWoodMat != null)
-        {
-            ReplaceWallOuterMaterial(inst, "Mat_WoodWeathered", interiorWoodMat);
-        }
-        MarkNotWalkableNavMeshModifier(inst);
-
-        LootContainerInteractable lci = inst.GetComponent<LootContainerInteractable>();
-        if (lci != null)
-        {
-            var so = new SerializedObject(lci);
-            so.FindProperty("_containerLabel").stringValue = label;
-            so.FindProperty("_itemId").stringValue = itemId;
-            so.FindProperty("_quantity").intValue = qty;
-            so.FindProperty("_preferSecureContainer").boolValue = preferSecure;
-            so.ApplyModifiedPropertiesWithoutUndo();
-        }
     }
 
     private static void ConfigureDynamicEnemySpawnZone(
@@ -23405,18 +24243,13 @@ public static class WorldCompilerEditor
         return rec;
     }
 
-    private static (int modules, int lootCrates, Light primaryBeacon, GameObject buildingRoot) BuildV6BespokePoiBuilding(
+    private static (int modules, int lootSlots, Light primaryBeacon, GameObject buildingRoot) BuildV6BespokePoiBuilding(
         Transform parent,
         Dictionary<string, object> data,
         Dictionary<string, Material> mats,
         int enemyIdBase,
         bool isMainPoi,
         Terrain terrain,
-        ref int medCrateOrdinal,
-        ref int techVehicleOrdinal,
-        ref int techHighValueOrdinal,
-        ref int techStandardOrdinal,
-        ref int supplyCrateOrdinal,
         bool isPipelineV4,
         List<(string kind, string surface, float width, List<Vector2> pts)> roadPolylines,
         string overrideRootName,
@@ -23424,7 +24257,9 @@ public static class WorldCompilerEditor
         int overrideMinEnemies,
         int overrideMaxEnemies,
         List<Vector2> outExteriorDoors,
-        List<WorldObb2D> outFootprintObbs)
+        List<WorldObb2D> outFootprintObbs,
+        List<MapLootCandidateSlot> outLootCandidateSlots = null,
+        Dictionary<string, LootBuildingClass> outBuildingLootClassMap = null)
     {
         string buildingId = Str(data["buildingId"]);
         string rawSector = data.TryGetValue("v6SectorCode", out object scObj) && scObj != null
@@ -23479,7 +24314,7 @@ public static class WorldCompilerEditor
         var propsRoot = CreateChild(buildingRoot.transform, "InteriorProps");
         GameObject clutterRoot = isPipelineV4 ? CreateChild(buildingRoot.transform, "InteriorClutter") : null;
         var lightsRoot = CreateChild(buildingRoot.transform, "InteriorLights");
-        var lootRoot = CreateChild(buildingRoot.transform, "InteriorLoot");
+        CreateChild(buildingRoot.transform, "InteriorLoot");
 
         // 1) Load & instantiate bespoke Blender V6 shell under Structure/POI_V6_Shell
         if (string.IsNullOrEmpty(v6MeshPath))
@@ -23716,7 +24551,11 @@ public static class WorldCompilerEditor
         var radiatorBoundsCache = new Dictionary<string, Bounds>(StringComparer.OrdinalIgnoreCase);
         var floorTilesCache = new Dictionary<int, string[][]>();
         var floorRoomGridsCache = new Dictionary<int, string[][]>();
-        var crateMetricsCache = new Dictionary<string, LootCrateMetrics>(StringComparer.OrdinalIgnoreCase);
+        var floorOpeningsCache = new Dictionary<int, Dictionary<(int, int, string), string>>();
+        var pendingLootCandidates = new List<PendingLootCandidateLocal>(24);
+        var roomsMetaV6 = data.TryGetValue("rooms", out object rmV6TopObj) ? rmV6TopObj as Dictionary<string, object> : null;
+        LootBuildingClass baseBuildingLootClass = ResolveBuildingLootClass(buildingId, isResidentialArchetype: false, data);
+        float floor0AreaSqm = ComputeFloor0AreaSqm(floors, cs);
         var damageRng = new System.Random(buildingId.GetHashCode() ^ 0x19C5);
         int totalWalkableCells = 0;
 
@@ -23759,6 +24598,7 @@ public static class WorldCompilerEditor
                     }
                 }
             }
+            floorOpeningsCache[floorIdx] = openings;
 
             lootLocalPositionsPerFloor[floorIdx] = new List<Vector3>();
             lootLocalBoundsPerFloor[floorIdx] = new List<Bounds>();
@@ -24095,7 +24935,7 @@ public static class WorldCompilerEditor
                     plannedRadiatorsPerFloor, radiatorExclusionBoundsPerFloor, radiatorBoundsCache);
             }
 
-            // 4) Loot Anchors (exact standard safety solver + radiator exclusion #232!)
+            // 4) Loot Candidate Slots from JSON LOOT_* anchors (zero baked static Loot_* GameObjects — runtime RaidLootContainerPlanner spawns per raid seed!)
             if (fl.TryGetValue("anchors", out object ancObj) && ancObj is List<object> ancList)
             {
                 var stairClearCenters = new List<Vector3>();
@@ -24118,20 +24958,43 @@ public static class WorldCompilerEditor
                     int az = Int(anc["z"]);
                     string lbl = anc.TryGetValue("label", out object lo) ? Str(lo) : kind;
                     string anchorRoom = (az >= 0 && az < gd && ax >= 0 && ax < gw) ? rgrid[az][ax] : string.Empty;
+                    string rawRoomType = ResolveRoomTypeFromMeta(roomsMetaV6, anchorRoom);
+                    ResolveSlotClassification(baseBuildingLootClass, anchorRoom, rawRoomType, lbl, out LootBuildingClass slotBc, out LootRoomType slotRt);
 
-                    string resolvedLootAsset = LootContainerVisualResolver.ResolveAssetPath(lbl, kind);
-                    string cratePrefabPath = File.Exists(resolvedLootAsset) ? resolvedLootAsset : ResolveLootCratePrefabPath(kind);
-                    LootCrateMetrics crateMetrics = MeasureLootCrateMetrics(cratePrefabPath, crateMetricsCache);
+                    LootContainerVisualKind hintKind = LootContainerVisualResolver.ResolveKind(lbl, kind);
+                    (float hintW, float hintD) = LootSystemConfig.GetFootprintMeters(hintKind);
+                    bool isCompactRoom = slotRt == LootRoomType.Bathroom ||
+                        anchorRoom.IndexOf("corridor", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        anchorRoom.IndexOf("entry_hall", StringComparison.OrdinalIgnoreCase) >= 0;
+                    LootCrateMetrics probeMetrics = BuildLootProbeMetrics(hintW, hintD, isCompactRoom);
 
-                    (Vector3 safeLocalPos, float yawDegrees, Bounds placedLocalBounds) = ResolveSafeLootAnchorLocalPos(
+                    (Vector3 safeLocalPos, float yawDegrees, Bounds placedLocalBounds, bool _) = ResolveSafeLootAnchorLocalPosEx(
                         ax, az, anchorRoom, fy, ox, oz, cs, gw, gd, tiles, rgrid, openings,
                         doorClearancesPerFloor[floorIdx], stairClearCenters,
                         lootLocalPositionsPerFloor[floorIdx], lootLocalBoundsPerFloor[floorIdx],
-                        floorFixedProps, crateMetrics, stairEntryCenters, floorRadExclV6);
-                    SpawnLootCrateFromAnchor(
-                        lootRoot.transform, rootName, kind, lbl, safeLocalPos, yawDegrees, crateMetrics, floorIdx,
-                        ref medCrateOrdinal, ref techVehicleOrdinal, ref techHighValueOrdinal, ref techStandardOrdinal, ref supplyCrateOrdinal,
-                        cratePrefabPath, mats);
+                        floorFixedProps, probeMetrics, stairEntryCenters, floorRadExclV6,
+                        minLootSpacing: 1.45f, strictOnly: false);
+
+                    (float maxFpW, float maxFpD) = ComputeClearWallFootprint(
+                        safeLocalPos, yawDegrees, anchorRoom, slotRt, probeMetrics,
+                        ox, oz, cs, gw, gd, tiles, rgrid,
+                        doorClearancesPerFloor[floorIdx], floorFixedProps, floorRadExclV6,
+                        lootLocalBoundsPerFloor[floorIdx]);
+
+                    pendingLootCandidates.Add(new PendingLootCandidateLocal
+                    {
+                        FloorIndex = floorIdx,
+                        BuildingClass = slotBc,
+                        RoomType = slotRt,
+                        LocalPos = safeLocalPos,
+                        LocalYawDegrees = yawDegrees,
+                        MaxFootprintWidth = maxFpW,
+                        MaxFootprintDepth = maxFpD,
+                        AllowPrivateSafe = ShouldAllowPrivateSafe(buildingId, slotBc, slotRt, floors.Count, floor0AreaSqm),
+                        DisplayContextLabel = !string.IsNullOrWhiteSpace(lbl) && !lbl.StartsWith("LOOT_", StringComparison.Ordinal)
+                            ? lbl.Trim()
+                            : FormatRoomContextLabel(slotRt, rawRoomType, anchorRoom)
+                    });
                     lootLocalPositionsPerFloor[floorIdx].Add(safeLocalPos);
                     lootLocalBoundsPerFloor[floorIdx].Add(placedLocalBounds);
                     lootCount++;
@@ -24557,6 +25420,38 @@ public static class WorldCompilerEditor
             localCeilY = buildingRoot.transform.InverseTransformPoint(bestPointW).y;
             return true;
         }
+
+        // 8b) Generate additional collision-free wall-snapped MapLootCandidateSlots AFTER generic furniture
+        //     and BEFORE InteriorDetailClutterV4 (so #242 wall mounts stay >= 0.85m clear of ALL A+B slots!).
+        lootCount += GenerateAdditionalBuildingCandidateSlots(
+            buildingId,
+            isResidentialArchetype: false,
+            baseBuildingLootClass,
+            roomsMetaV6,
+            floors,
+            ox, oz, cs, fh, gw, gd,
+            floor0AreaSqm,
+            floorTilesCache,
+            floorRoomGridsCache,
+            floorOpeningsCache,
+            doorClearancesPerFloor,
+            stairCellsByFloor,
+            stairEntryLandingCellsByFloor,
+            fixedPropLocalBoundsPerFloor,
+            placedPropLocalBoundsPerFloorV6,
+            radiatorExclusionBoundsPerFloor,
+            lootLocalPositionsPerFloor,
+            lootLocalBoundsPerFloor,
+            pendingLootCandidates);
+
+        EmitPendingLootCandidatesToWorld(
+            rootName,
+            baseBuildingLootClass,
+            buildingRoot.transform,
+            rotY,
+            pendingLootCandidates,
+            outLootCandidateSlots,
+            outBuildingLootClassMap);
 
         Dictionary<int, List<Vector3>> spawnedLampPositionsPerFloor = null;
         if (isPipelineV4 && clutterRoot != null)

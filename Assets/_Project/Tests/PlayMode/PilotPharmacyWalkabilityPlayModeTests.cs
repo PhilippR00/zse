@@ -89,40 +89,99 @@ namespace ZSE.Tests.PlayMode
 
             Assert.That(distinctSignatures.Count, Is.GreaterThanOrEqualTo(4), "Dynamic room spawns should vary unpredictably across seeds.");
 
-            // Verify multi-story loot vertical isolation (player on EG cannot loot crate on 1.OG directly above)
+            // Verify multi-story loot vertical isolation (player on EG cannot loot candidate slot on 1.OG directly above)
             float groundY = pharmacy.transform.position.y;
-            LootContainerInteractable[] pharmacyCrates = pharmacy.GetComponentsInChildren<LootContainerInteractable>(false);
-            LootContainerInteractable upperCrate = null;
-            foreach (LootContainerInteractable c in pharmacyCrates)
+            LargeMapWorldRuntime worldRt = Object.FindAnyObjectByType<LargeMapWorldRuntime>();
+            Assert.That(worldRt, Is.Not.Null, "LargeMapWorldRuntime must exist in Map01_Lindenstrasse.");
+            Assert.That(worldRt.CandidateLootSlots.Count, Is.GreaterThanOrEqualTo(60), "Expected >= 60 CandidateLootSlots.");
+
+            MapLootCandidateSlot? upperSlot = null;
+            for (int i = 0; i < worldRt.CandidateLootSlots.Count; i++)
             {
-                if (c.transform.position.y > groundY + 2.5f)
+                MapLootCandidateSlot cs = worldRt.CandidateLootSlots[i];
+                if (cs.IsOutdoorCurated) continue;
+                if (string.Equals(cs.BuildingId, "building_linden_apotheke", System.StringComparison.OrdinalIgnoreCase) &&
+                    cs.WorldPosition.y > groundY + 2.5f)
                 {
-                    upperCrate = c;
+                    upperSlot = cs;
                     break;
                 }
             }
 
-            Assert.That(upperCrate, Is.Not.Null, "Upper floor loot crate must exist in compiled pharmacy.");
-            Vector3 directlyBelowOnGround = new Vector3(upperCrate.transform.position.x, groundY + 0.2f, upperCrate.transform.position.z);
-            Assert.That(upperCrate.IsPlayerInRange(directlyBelowOnGround), Is.False, "Player on ground floor must not loot crate on upper floor through ceiling.");
-            Assert.That(upperCrate.IsPlayerInRange(upperCrate.transform.position + new Vector3(0.8f, 0f, 0f)), Is.True, "Player on upper floor should loot crate normally.");
+            // Fallback: check any static compiled crate if present on legacy scene.
+            LootContainerInteractable[] pharmacyCrates = pharmacy.GetComponentsInChildren<LootContainerInteractable>(false);
+            LootContainerInteractable upperCrate = null;
+            GameObject tempUpperCrateGo = null;
+            try
+            {
+                foreach (LootContainerInteractable c in pharmacyCrates)
+                {
+                    if (c.transform.position.y > groundY + 2.5f)
+                    {
+                        upperCrate = c;
+                        break;
+                    }
+                }
 
-            // Verify ZERO bounding-box clipping between interior loot crates and interior furniture props across ALL buildings in scene
+                if (upperCrate == null && upperSlot.HasValue)
+                {
+                    tempUpperCrateGo = new GameObject("TempUpperFloorCandidateTest");
+                    tempUpperCrateGo.transform.position = upperSlot.Value.WorldPosition;
+                    upperCrate = tempUpperCrateGo.AddComponent<LootContainerInteractable>();
+                }
+
+                Assert.That(upperCrate, Is.Not.Null, "Upper floor loot candidate slot must exist in compiled pharmacy.");
+                Vector3 directlyBelowOnGround = new Vector3(upperCrate.transform.position.x, groundY + 0.2f, upperCrate.transform.position.z);
+                Assert.That(upperCrate.IsPlayerInRange(directlyBelowOnGround), Is.False, "Player on ground floor must not loot crate on upper floor through ceiling.");
+                Assert.That(upperCrate.IsPlayerInRange(upperCrate.transform.position + new Vector3(0.8f, 0f, 0f)), Is.True, "Player on upper floor should loot crate normally.");
+            }
+            finally
+            {
+                if (tempUpperCrateGo != null)
+                {
+                    Object.DestroyImmediate(tempUpperCrateGo);
+                }
+            }
+
+            // Verify ZERO bounding-box clipping between interior loot candidate slots (or legacy crates) and interior furniture props across ALL buildings in scene
             BuildingEnemySpawnZone[] allBuildings = Object.FindObjectsByType<BuildingEnemySpawnZone>(FindObjectsInactive.Exclude);
             Assert.That(allBuildings.Length, Is.GreaterThanOrEqualTo(10), "Map01_Lindenstrasse (600m) must contain >= 10 walkable compiled buildings.");
             foreach (BuildingEnemySpawnZone b in allBuildings)
             {
                 Transform propsRoot = b.transform.Find("InteriorProps");
-                Transform lootRoot = b.transform.Find("InteriorLoot");
-                if (propsRoot == null || lootRoot == null) continue;
+                if (propsRoot == null) continue;
                 Collider[] propCols = propsRoot.GetComponentsInChildren<Collider>(false);
-                foreach (LootContainerInteractable crate in lootRoot.GetComponentsInChildren<LootContainerInteractable>(false))
+
+                Transform lootRoot = b.transform.Find("InteriorLoot");
+                if (lootRoot != null)
                 {
-                    Bounds crateBounds = new Bounds(crate.transform.position, new Vector3(0.75f, 0.65f, 0.55f));
+                    foreach (LootContainerInteractable crate in lootRoot.GetComponentsInChildren<LootContainerInteractable>(false))
+                    {
+                        Bounds crateBounds = new Bounds(crate.transform.position, new Vector3(0.75f, 0.65f, 0.55f));
+                        foreach (Collider propCol in propCols)
+                        {
+                            Assert.That(crateBounds.Intersects(propCol.bounds), Is.False,
+                                $"Loot crate '{crate.name}' in '{b.name}' clips into interior prop '{propCol.name}'!");
+                        }
+                    }
+                }
+
+                string bId = b.name.StartsWith("Compiled_", System.StringComparison.Ordinal) ? b.name.Substring("Compiled_".Length) : b.name;
+                for (int ci = 0; ci < worldRt.CandidateLootSlots.Count; ci++)
+                {
+                    MapLootCandidateSlot cs = worldRt.CandidateLootSlots[ci];
+                    if (cs.IsOutdoorCurated) continue;
+                    if (!string.Equals(cs.BuildingId, bId, System.StringComparison.OrdinalIgnoreCase) &&
+                        !string.Equals(cs.BuildingId, b.name, System.StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+
+                    Bounds slotBounds = new Bounds(cs.WorldPosition + Vector3.up * 0.35f, new Vector3(0.45f, 0.55f, 0.40f));
                     foreach (Collider propCol in propCols)
                     {
-                        Assert.That(crateBounds.Intersects(propCol.bounds), Is.False,
-                            $"Loot crate '{crate.name}' in '{b.name}' clips into interior prop '{propCol.name}'!");
+                        Assert.That(slotBounds.Intersects(propCol.bounds), Is.False,
+                            $"CandidateLootSlot #{cs.SlotId} in '{b.name}' clips into interior prop '{propCol.name}'!");
                     }
                 }
             }

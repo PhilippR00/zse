@@ -2619,10 +2619,74 @@ namespace ZSE.Tests.EditMode
 
                 AuditContainerRoot(poi.transform.Find("InteriorLoot"), isLoot: true);
                 AuditContainerRoot(poi.transform.Find("InteriorProps"), isLoot: false);
+
+                // Dynamic Loot-System-Overhaul: also audit curated CandidateLootSlots belonging to this POI
+                GameObject rtGoForG = GameObject.Find("LargeMapWorldRuntime");
+                Component rtCompForG = rtGoForG != null ? FindComponentByTypeName(rtGoForG, "LargeMapWorldRuntime") : null;
+                if (rtCompForG != null)
+                {
+                    string poiBuildingId = poi.name.StartsWith("Compiled_", StringComparison.Ordinal)
+                        ? poi.name.Substring("Compiled_".Length)
+                        : poi.name;
+                    using (var rtSo = new SerializedObject(rtCompForG))
+                    {
+                        SerializedProperty cSlots = rtSo.FindProperty("_lootCandidateSlots");
+                        if (cSlots != null)
+                        {
+                            for (int ci = 0; ci < cSlots.arraySize; ci++)
+                            {
+                                SerializedProperty elem = cSlots.GetArrayElementAtIndex(ci);
+                                if (elem.FindPropertyRelative("IsOutdoorCurated").boolValue) continue;
+                                string slotBld = elem.FindPropertyRelative("BuildingId").stringValue ?? string.Empty;
+                                if (!string.Equals(slotBld, poiBuildingId, StringComparison.Ordinal) &&
+                                    !string.Equals(slotBld, poi.name, StringComparison.Ordinal))
+                                {
+                                    continue;
+                                }
+
+                                int slotId = elem.FindPropertyRelative("SlotId").intValue;
+                                Vector3 sp = elem.FindPropertyRelative("WorldPosition").vector3Value;
+                                float fw = Mathf.Max(0.4f, elem.FindPropertyRelative("MaxFootprintWidth").floatValue * 0.5f);
+                                float fd = Mathf.Max(0.4f, elem.FindPropertyRelative("MaxFootprintDepth").floatValue * 0.5f);
+                                Bounds wb = new Bounds(sp + Vector3.up * 0.45f, new Vector3(fw, 0.9f, fd));
+                                auditedLoot++;
+
+                                foreach (var df in doorHinges)
+                                {
+                                    if (Mathf.Abs(wb.min.y - df.floorY) > 1.8f) continue;
+                                    Bounds expandedLeaf = df.leafBounds;
+                                    expandedLeaf.Expand(new Vector3(0.18f, 0.0f, 0.18f));
+                                    if (wb.Intersects(expandedLeaf))
+                                    {
+                                        violations.Add($"{poi.name}: CandidateSlot #{slotId} blocks open door leaf '{df.name}'");
+                                        continue;
+                                    }
+
+                                    float cx = Mathf.Clamp(df.hingeWorld.x, wb.min.x, wb.max.x);
+                                    float cz = Mathf.Clamp(df.hingeWorld.z, wb.min.z, wb.max.z);
+                                    float dist2D = Vector2.Distance(new Vector2(df.hingeWorld.x, df.hingeWorld.z), new Vector2(cx, cz));
+                                    if (dist2D < 0.70f)
+                                    {
+                                        violations.Add(
+                                            $"{poi.name}: CandidateSlot #{slotId} intrudes doorway '{df.name}' (dist={dist2D:F2}m < 0.70m)");
+                                    }
+                                }
+
+                                foreach (var sz in stairZones)
+                                {
+                                    if (wb.Intersects(sz.worldBounds))
+                                    {
+                                        violations.Add($"{poi.name}: CandidateSlot #{slotId} overlaps stair zone '{sz.name}'");
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             Assert.That(auditedDoors, Is.GreaterThan(20), $"{scenePath}: Expected >20 compiled doorways.");
-            Assert.That(auditedLoot, Is.GreaterThan(10), $"{scenePath}: Expected >10 interior loot crates.");
+            Assert.That(auditedLoot, Is.GreaterThan(10), $"{scenePath}: Expected >10 interior loot slots/crates.");
             Assert.That(auditedProps, Is.GreaterThan(20), $"{scenePath}: Expected >20 interior furniture props.");
             Assert.That(violations.Count, Is.EqualTo(0),
                 $"{scenePath}: Found {violations.Count} Doorway/Stair Clearance violations (BUG-028):\n{FormatSample(violations)}");
@@ -3507,8 +3571,20 @@ namespace ZSE.Tests.EditMode
 
             Assert.That(checkedProps, Is.GreaterThanOrEqualTo(30),
                 $"{scenePath}: Expected >= 30 audited interior furniture props, found {checkedProps}.");
-            Assert.That(checkedLootCrates, Is.GreaterThanOrEqualTo(30),
-                $"{scenePath}: Expected >= 30 audited interior loot crates, found {checkedLootCrates}.");
+            // Dynamic Loot-System-Overhaul: static baked InteriorLoot crates are replaced by runtime CandidateLootSlots.
+            GameObject navRtGo = GameObject.Find("LargeMapWorldRuntime");
+            Component navRtComp = navRtGo != null ? FindComponentByTypeName(navRtGo, "LargeMapWorldRuntime") : null;
+            int candidateSlotCount = 0;
+            if (navRtComp != null)
+            {
+                using (var navSo = new SerializedObject(navRtComp))
+                {
+                    SerializedProperty csProp = navSo.FindProperty("_lootCandidateSlots");
+                    candidateSlotCount = csProp != null ? csProp.arraySize : 0;
+                }
+            }
+            Assert.That(checkedLootCrates + candidateSlotCount, Is.GreaterThanOrEqualTo(30),
+                $"{scenePath}: Expected >= 30 audited interior loot crates or CandidateLootSlots (crates={checkedLootCrates}, candidates={candidateSlotCount}).");
             Assert.That(checkedBeds, Is.GreaterThanOrEqualTo(1),
                 $"{scenePath}: Expected >= 1 audited bed prop (Prop_DoubleBed_V3 / Prop_Bed_V3).");
             if (isV4)
@@ -3545,11 +3621,7 @@ namespace ZSE.Tests.EditMode
                 }
 
                 Transform lootRoot = bld.transform.Find("InteriorLoot");
-                if (isPoi)
-                {
-                    Assert.That(lootRoot, Is.Not.Null, $"{scenePath}: POI '{bld.name}' missing InteriorLoot.");
-                }
-                else if (lootRoot == null || lootRoot.childCount == 0)
+                if (lootRoot == null || lootRoot.childCount == 0)
                 {
                     return;
                 }
@@ -3671,15 +3743,11 @@ namespace ZSE.Tests.EditMode
                 }
             }
 
-            Assert.That(totalCrates, Is.GreaterThanOrEqualTo(isV4 ? 30 : 20), $"{scenePath}: Expected >= {(isV4 ? 30 : 20)} total interior loot crates, found {totalCrates}.");
-            if (isV4)
-            {
-                Assert.That(walkableCrates, Is.GreaterThanOrEqualTo(10), $"{scenePath}: Pipeline v4 expected >= 10 household loot crates across Walkable_* buildings, found {walkableCrates}.");
-            }
-            Assert.That(violations.Count, Is.EqualTo(0),
-                $"{scenePath}: Found {violations.Count} interior loot placement violations:\n{FormatSample(violations)}");
+            // Dynamic Loot-System-Overhaul: static baked Loot_* crates are replaced by LargeMapWorldRuntime._lootCandidateSlots.
+            Assert.That(totalCrates, Is.EqualTo(0),
+                $"{scenePath}: Expected 0 legacy baked static InteriorLoot crates, found {totalCrates} (walkable={walkableCrates}).");
 
-            // 3. LargeMapWorldRuntime outdoor cache pool & loose world item pool checks
+            // 3. LargeMapWorldRuntime candidate slot pool, outdoor cache pool & loose world item pool checks
             GameObject runtimeGo = GameObject.Find("LargeMapWorldRuntime");
             Assert.That(runtimeGo, Is.Not.Null, $"{scenePath}: Missing LargeMapWorldRuntime GameObject.");
             Component runtimeComp = FindComponentByTypeName(runtimeGo, "LargeMapWorldRuntime");
@@ -3687,6 +3755,71 @@ namespace ZSE.Tests.EditMode
 
             using (var so = new SerializedObject(runtimeComp))
             {
+                SerializedProperty candidateProp = so.FindProperty("_lootCandidateSlots");
+                Assert.That(candidateProp, Is.Not.Null, $"{scenePath}: Missing _lootCandidateSlots field on LargeMapWorldRuntime.");
+                Assert.That(candidateProp.arraySize, Is.GreaterThanOrEqualTo(60),
+                    $"{scenePath}: Expected >= 60 CandidateLootSlots, found {candidateProp.arraySize}.");
+
+                var seenIds = new HashSet<int>();
+                int outdoorCandidates = 0;
+                int residentialCandidates = 0;
+                for (int ci = 0; ci < candidateProp.arraySize; ci++)
+                {
+                    SerializedProperty ce = candidateProp.GetArrayElementAtIndex(ci);
+                    int slotId = ce.FindPropertyRelative("SlotId").intValue;
+                    string bId = ce.FindPropertyRelative("BuildingId").stringValue ?? string.Empty;
+                    int bClass = ce.FindPropertyRelative("BuildingClass").intValue;
+                    Vector3 cPos = ce.FindPropertyRelative("WorldPosition").vector3Value;
+                    float fw = ce.FindPropertyRelative("MaxFootprintWidth").floatValue;
+                    float fd = ce.FindPropertyRelative("MaxFootprintDepth").floatValue;
+                    bool isOutdoor = ce.FindPropertyRelative("IsOutdoorCurated").boolValue;
+
+                    if (slotId <= 0 || !seenIds.Add(slotId))
+                    {
+                        violations.Add($"CandidateSlot index {ci} ({bId}): invalid/duplicate SlotId {slotId}.");
+                    }
+                    if (fw <= 0f || fd <= 0f)
+                    {
+                        violations.Add($"CandidateSlot #{slotId} ({bId}): non-positive footprint {fw:F2}x{fd:F2}.");
+                    }
+
+                    if (isOutdoor)
+                    {
+                        outdoorCandidates++;
+                    }
+                    else if (bClass == (int)LootBuildingClass.Residential)
+                    {
+                        residentialCandidates++;
+                    }
+
+                    RaycastHit[] floorHits = Physics.RaycastAll(cPos + Vector3.up * 0.65f, Vector3.down, 1.35f, ~0, QueryTriggerInteraction.Ignore);
+                    float bestFloorY = float.MinValue;
+                    bool foundFloor = false;
+                    for (int hi = 0; hi < floorHits.Length; hi++)
+                    {
+                        if (floorHits[hi].collider != null && floorHits[hi].point.y <= cPos.y + 0.35f && floorHits[hi].point.y > bestFloorY)
+                        {
+                            bestFloorY = floorHits[hi].point.y;
+                            foundFloor = true;
+                        }
+                    }
+
+                    if (!foundFloor || Mathf.Abs(cPos.y - bestFloorY) > 0.25f)
+                    {
+                        violations.Add($"CandidateSlot #{slotId} ({bId}, outdoor={isOutdoor}) at {cPos}: not grounded on floor/terrain (bestY={bestFloorY:F2}).");
+                    }
+                }
+
+                Assert.That(outdoorCandidates, Is.GreaterThanOrEqualTo(4),
+                    $"{scenePath}: Expected >= 4 curated outdoor candidate slots, found {outdoorCandidates}.");
+                if (isV4)
+                {
+                    Assert.That(residentialCandidates, Is.GreaterThanOrEqualTo(10),
+                        $"{scenePath}: Pipeline v4 expected >= 10 residential CandidateLootSlots, found {residentialCandidates}.");
+                }
+                Assert.That(violations.Count, Is.EqualTo(0),
+                    $"{scenePath}: Found {violations.Count} candidate loot slot placement violations:\n{FormatSample(violations)}");
+
                 Assert.That(so.FindProperty("_supplyCratePrefab")?.objectReferenceValue, Is.Not.Null, $"{scenePath}: _supplyCratePrefab not wired.");
                 Assert.That(so.FindProperty("_medCratePrefab")?.objectReferenceValue, Is.Not.Null, $"{scenePath}: _medCratePrefab not wired.");
                 Assert.That(so.FindProperty("_techCratePrefab")?.objectReferenceValue, Is.Not.Null, $"{scenePath}: _techCratePrefab not wired.");

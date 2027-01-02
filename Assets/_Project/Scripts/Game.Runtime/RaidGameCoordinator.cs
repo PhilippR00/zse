@@ -27,6 +27,7 @@ namespace ZSE.Game.Runtime
         [SerializeField] private HubOverlayController _hubOverlay;
         [SerializeField] private RaidHudController _raidHud;
         [SerializeField] private RaidInventoryOverlayController _inventoryOverlay;
+        [SerializeField] private LootContainerOverlayController _lootContainerOverlay;
         [SerializeField] private OptionsModalController _optionsModal;
         [SerializeField] private ThirdPersonCapsuleController _playerController;
         [SerializeField] private PlayerCombatBridge _combatBridge;
@@ -50,7 +51,14 @@ namespace ZSE.Game.Runtime
         private LootContainerInteractable[] _lootContainers = Array.Empty<LootContainerInteractable>();
         private readonly List<LootContainerInteractable> _dynamicLootContainers = new List<LootContainerInteractable>();
         private readonly List<LootContainerInteractable> _worldSeedLootContainers = new List<LootContainerInteractable>();
+        private readonly List<LootContainerInteractable> _searchableLootContainers = new List<LootContainerInteractable>();
+        private readonly Dictionary<int, LootContainerInteractable> _searchableContainersBySlotId = new Dictionary<int, LootContainerInteractable>();
         private readonly HashSet<int> _lootedWorldSeedSlotIds = new HashSet<int>();
+        private readonly LootSearchSessionState _lootSearchSession = new LootSearchSessionState();
+        private LootContainerInteractable _activeSearchContainer;
+        private LootContainerInteractable _activePopupContainer;
+        private bool _weaponActionSinceLastSearchTick;
+        private LootContainerOverlayController _subscribedLootContainerOverlay;
         private int _nextDynamicDropId = 1;
         private int _worldDropSequence;
         private Material _worldDropPouchBodyMaterial;
@@ -127,10 +135,18 @@ namespace ZSE.Game.Runtime
         public AtmosphereAndFlashlightState Atmosphere => _atmosphere;
         public PlayerSurvivalState Survival => _survival;
         public RaidInventoryOverlayController InventoryOverlay => _inventoryOverlay;
+        public LootContainerOverlayController LootContainerOverlay => _lootContainerOverlay;
+        public LootSearchSessionState LootSearchSession => _lootSearchSession;
+        public bool IsLootContainerPopupOpen => _lootContainerOverlay != null && _lootContainerOverlay.IsOpen;
+        public IReadOnlyList<LootContainerInteractable> ActiveSearchableContainers => _searchableLootContainers;
         public HubOverlayController HubOverlay => _hubOverlay;
         public OptionsModalController OptionsModal => _optionsModal;
         public bool IsOptionsModalOpen => _optionsModal != null && _optionsModal.IsOpen;
-        private bool IsAnyRaidModalOpen => (_inventoryOverlay != null && _inventoryOverlay.IsOpen) || IsOptionsModalOpen || AlphaBugReportController.IsAnyModalOpenOrCapturing;
+        private bool IsAnyRaidModalOpen =>
+            (_inventoryOverlay != null && _inventoryOverlay.IsOpen) ||
+            IsLootContainerPopupOpen ||
+            IsOptionsModalOpen ||
+            AlphaBugReportController.IsAnyModalOpenOrCapturing;
         public NoiseEventBus NoiseBus => _noiseBus;
         public ThirdPersonCapsuleController PlayerController => _playerController;
         public PlayerCombatBridge CombatBridge => _combatBridge;
@@ -569,6 +585,7 @@ namespace ZSE.Game.Runtime
             if (_hubOverlay == null) _hubOverlay = FindAnyObjectByType<HubOverlayController>();
             if (_raidHud == null) _raidHud = FindAnyObjectByType<RaidHudController>();
             if (_inventoryOverlay == null) _inventoryOverlay = FindAnyObjectByType<RaidInventoryOverlayController>();
+            EnsureLootContainerOverlay();
             if (_optionsModal == null) _optionsModal = FindAnyObjectByType<OptionsModalController>();
             if (_playerController == null) _playerController = FindAnyObjectByType<ThirdPersonCapsuleController>();
             if (_combatBridge == null) _combatBridge = FindAnyObjectByType<PlayerCombatBridge>();
@@ -726,6 +743,8 @@ namespace ZSE.Game.Runtime
                 _directionalDamageTracker.Tick(Time.deltaTime);
                 SyncLocalMovementAndCombatFeelContext();
 
+                TickLootContainerPopup();
+                TickLootSearch(Time.deltaTime);
                 HandleClientInteractionInput();
                 RefreshClientHudFromNetworkState();
                 return;
@@ -794,6 +813,9 @@ namespace ZSE.Game.Runtime
                 TickFixedPoiVisitDetection(Time.deltaTime);
                 SyncLocalMovementAndCombatFeelContext();
 
+                TickLootContainerPopup();
+                TickLootSearch(Time.deltaTime);
+
                 if (!_spectatorState.IsSpectating)
                 {
                     HandleInteractionInput();
@@ -810,6 +832,7 @@ namespace ZSE.Game.Runtime
         {
             DetachItemUseCancelSubscription();
             DetachGameSettingsSubscription();
+            DetachLootContainerOverlaySubscription();
             if (_hubOverlay != null)
             {
                 _hubOverlay.ReturnToHubRequested -= HandleReturnToHubRequested;

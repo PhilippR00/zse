@@ -313,8 +313,54 @@ namespace ZSE.Game.Runtime
         }
     }
 
+    public struct CoopContainerStateNetEntry : INetworkSerializable, IEquatable<CoopContainerStateNetEntry>
+    {
+        public const byte FlagSearched = 0x80;
+        public const byte TakenMaskBits = 0x07;
+
+        public int SlotId;
+        public byte Flags;
+
+        public bool IsSearched => (Flags & FlagSearched) != 0;
+        public byte TakenMask => (byte)(Flags & TakenMaskBits);
+
+        public static byte PackFlags(bool isSearched, byte takenMask)
+        {
+            return (byte)((isSearched ? FlagSearched : 0) | (takenMask & TakenMaskBits));
+        }
+
+        public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
+        {
+            serializer.SerializeValue(ref SlotId);
+            serializer.SerializeValue(ref Flags);
+        }
+
+        public bool Equals(CoopContainerStateNetEntry other)
+        {
+            return SlotId == other.SlotId && Flags == other.Flags;
+        }
+    }
+
+    public struct CoopContainerGrantedItemNetEntry : INetworkSerializable
+    {
+        public int ItemSlotIndex;
+        public string ItemId;
+        public int Quantity;
+        public ushort AttachmentFlags;
+
+        public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
+        {
+            serializer.SerializeValue(ref ItemSlotIndex);
+            string id = ItemId ?? string.Empty;
+            serializer.SerializeValue(ref id);
+            ItemId = id;
+            serializer.SerializeValue(ref Quantity);
+            serializer.SerializeValue(ref AttachmentFlags);
+        }
+    }
+
     /// <summary>
-    /// Compact Host-authoritative snapshot of active enemies, looted container indices & dynamic world drops pushed at fixed cadence.
+    /// Compact Host-authoritative snapshot of active enemies, looted container indices, dynamic world drops & searchable container states pushed at fixed cadence.
     /// </summary>
     public struct CoopWorldEntitiesSnapshot : INetworkSerializable, IEquatable<CoopWorldEntitiesSnapshot>
     {
@@ -323,6 +369,7 @@ namespace ZSE.Game.Runtime
         public int[] LootedContainerIndices;
         public int[] LootedWorldSeedSlotIds;
         public CoopWorldDropNetEntry[] DynamicDrops;
+        public CoopContainerStateNetEntry[] ContainerStates;
 
         public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
         {
@@ -393,6 +440,23 @@ namespace ZSE.Game.Runtime
                 if (serializer.IsReader)
                 {
                     DynamicDrops[i] = drop;
+                }
+            }
+
+            int containerStateCount = ContainerStates != null ? ContainerStates.Length : 0;
+            serializer.SerializeValue(ref containerStateCount);
+            if (serializer.IsReader)
+            {
+                ContainerStates = containerStateCount > 0 ? new CoopContainerStateNetEntry[containerStateCount] : Array.Empty<CoopContainerStateNetEntry>();
+            }
+
+            for (int i = 0; i < containerStateCount; i++)
+            {
+                CoopContainerStateNetEntry entry = ContainerStates[i];
+                entry.NetworkSerialize(serializer);
+                if (serializer.IsReader)
+                {
+                    ContainerStates[i] = entry;
                 }
             }
         }
@@ -786,7 +850,7 @@ namespace ZSE.Game.Runtime
 
         // --- Host-Authoritative Enemy & Loot Snapshot ---
         public readonly NetworkVariable<CoopWorldEntitiesSnapshot> WorldEntitiesSnapshot = new NetworkVariable<CoopWorldEntitiesSnapshot>(
-            new CoopWorldEntitiesSnapshot { Revision = 0, Enemies = Array.Empty<CoopEnemyNetEntry>(), LootedContainerIndices = Array.Empty<int>(), LootedWorldSeedSlotIds = Array.Empty<int>(), DynamicDrops = Array.Empty<CoopWorldDropNetEntry>() },
+            new CoopWorldEntitiesSnapshot { Revision = 0, Enemies = Array.Empty<CoopEnemyNetEntry>(), LootedContainerIndices = Array.Empty<int>(), LootedWorldSeedSlotIds = Array.Empty<int>(), DynamicDrops = Array.Empty<CoopWorldDropNetEntry>(), ContainerStates = Array.Empty<CoopContainerStateNetEntry>() },
             NetworkVariableReadPermission.Everyone,
             NetworkVariableWritePermission.Server);
 
@@ -806,11 +870,13 @@ namespace ZSE.Game.Runtime
         private readonly List<CoopEnemyNetEntry> _enemyPushBuffer = new List<CoopEnemyNetEntry>(MaxReplicatedEnemies);
         private readonly List<int> _lootedIdxBuffer = new List<int>(64);
         private readonly List<int> _lootedSeedSlotIdsBuffer = new List<int>(64);
+        private readonly List<CoopContainerStateNetEntry> _containerStatesBuffer = new List<CoopContainerStateNetEntry>(64);
         private readonly List<CoopWorldDropNetEntry> _worldDropsPushBuffer = new List<CoopWorldDropNetEntry>(32);
         private readonly List<ScoredWorldDrop> _worldDropSortScratch = new List<ScoredWorldDrop>(64);
         private readonly List<CoopEnemyNetEntry> _lastPushedEnemies = new List<CoopEnemyNetEntry>(MaxReplicatedEnemies);
         private readonly List<int> _lastPushedLootedIndices = new List<int>(64);
         private readonly List<int> _lastPushedLootedSeedSlotIds = new List<int>(64);
+        private readonly List<CoopContainerStateNetEntry> _lastPushedContainerStates = new List<CoopContainerStateNetEntry>(64);
         private readonly List<CoopWorldDropNetEntry> _lastPushedWorldDrops = new List<CoopWorldDropNetEntry>(32);
         private readonly HashSet<int> _seenClientDropIdsScratch = new HashSet<int>();
         private readonly List<int> _removeClientDropIdsScratch = new List<int>(16);
@@ -1172,6 +1238,7 @@ namespace ZSE.Game.Runtime
             _lastPushedEnemies.Clear();
             _lastPushedLootedIndices.Clear();
             _lastPushedLootedSeedSlotIds.Clear();
+            _lastPushedContainerStates.Clear();
             _lastPushedWorldDrops.Clear();
             _lastSpawnedClientLootSeed = 0;
             _lastSpawnedClientLootIsNight = false;
@@ -1681,6 +1748,9 @@ namespace ZSE.Game.Runtime
             _lootedSeedSlotIdsBuffer.Clear();
             _coordinator.FillLootedWorldSeedSlotIds(_lootedSeedSlotIdsBuffer);
 
+            _containerStatesBuffer.Clear();
+            _coordinator.FillReplicatedContainerStates(_containerStatesBuffer);
+
             _worldDropsPushBuffer.Clear();
             _worldDropSortScratch.Clear();
             IReadOnlyList<LootContainerInteractable> dynDrops = _coordinator.DynamicLootContainers;
@@ -1740,7 +1810,8 @@ namespace ZSE.Game.Runtime
                 Enemies = _enemyPushBuffer.ToArray(),
                 LootedContainerIndices = _lootedIdxBuffer.ToArray(),
                 LootedWorldSeedSlotIds = _lootedSeedSlotIdsBuffer.ToArray(),
-                DynamicDrops = _worldDropsPushBuffer.ToArray()
+                DynamicDrops = _worldDropsPushBuffer.ToArray(),
+                ContainerStates = _containerStatesBuffer.ToArray()
             };
         }
 
@@ -1749,6 +1820,7 @@ namespace ZSE.Game.Runtime
             if (_enemyPushBuffer.Count != _lastPushedEnemies.Count ||
                 _lootedIdxBuffer.Count != _lastPushedLootedIndices.Count ||
                 _lootedSeedSlotIdsBuffer.Count != _lastPushedLootedSeedSlotIds.Count ||
+                _containerStatesBuffer.Count != _lastPushedContainerStates.Count ||
                 _worldDropsPushBuffer.Count != _lastPushedWorldDrops.Count)
             {
                 return false;
@@ -1778,6 +1850,14 @@ namespace ZSE.Game.Runtime
                 }
             }
 
+            for (int i = 0; i < _containerStatesBuffer.Count; i++)
+            {
+                if (!_containerStatesBuffer[i].Equals(_lastPushedContainerStates[i]))
+                {
+                    return false;
+                }
+            }
+
             for (int i = 0; i < _worldDropsPushBuffer.Count; i++)
             {
                 if (!_worldDropsPushBuffer[i].Equals(_lastPushedWorldDrops[i]))
@@ -1799,6 +1879,9 @@ namespace ZSE.Game.Runtime
 
             _lastPushedLootedSeedSlotIds.Clear();
             for (int i = 0; i < _lootedSeedSlotIdsBuffer.Count; i++) _lastPushedLootedSeedSlotIds.Add(_lootedSeedSlotIdsBuffer[i]);
+
+            _lastPushedContainerStates.Clear();
+            for (int i = 0; i < _containerStatesBuffer.Count; i++) _lastPushedContainerStates.Add(_containerStatesBuffer[i]);
 
             _lastPushedWorldDrops.Clear();
             for (int i = 0; i < _worldDropsPushBuffer.Count; i++) _lastPushedWorldDrops.Add(_worldDropsPushBuffer[i]);
@@ -3390,6 +3473,244 @@ namespace ZSE.Game.Runtime
         }
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+        public void RequestClientCompleteSearchContainerServerRpc(
+            int containerSlotId,
+            Vector3 playerFootPos,
+            RpcParams rpcParams = default)
+        {
+            if (!IsServer || _coordinator == null || _coordinator.CurrentPhase != GameLoopPhase.InRaid)
+            {
+                return;
+            }
+
+            ulong senderId = rpcParams.Receive.SenderClientId;
+            if (!ValidateClientLootRequestOnServer(senderId, playerFootPos, out Vector3 authoritativePos))
+            {
+                return;
+            }
+
+            if (NetworkManager != null && senderId == NetworkManager.LocalClientId)
+            {
+                if (_coordinator.TryGetSeededSearchableContainer(containerSlotId, out LootContainerInteractable hostContainer))
+                {
+                    hostContainer.RuntimeState?.MarkSearched();
+                    hostContainer.SyncLootedFlagFromRuntimeState();
+                    PushEnemyAndLootSnapshot();
+                    _coordinator.TryStartOrOpenSearchableContainer(hostContainer);
+                }
+
+                return;
+            }
+
+            if (_coordinator.TryCompleteSearchContainerForClientOnHost(
+                senderId,
+                containerSlotId,
+                authoritativePos,
+                out byte takenMask,
+                out string feedback))
+            {
+                PushEnemyAndLootSnapshot();
+                NotifyClientContainerStateClientRpc(
+                    containerSlotId,
+                    isSearched: true,
+                    takenMask,
+                    openPopup: true,
+                    feedback ?? string.Empty,
+                    RpcTarget.Single(senderId, RpcTargetUse.Temp));
+            }
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+        public void RequestClientTakeContainerItemServerRpc(
+            int containerSlotId,
+            int itemSlotIndex,
+            bool toSecure,
+            Vector3 playerFootPos,
+            RpcParams rpcParams = default)
+        {
+            if (!IsServer || _coordinator == null || _coordinator.CurrentPhase != GameLoopPhase.InRaid)
+            {
+                return;
+            }
+
+            ulong senderId = rpcParams.Receive.SenderClientId;
+            if (!ValidateClientLootRequestOnServer(senderId, playerFootPos, out Vector3 authoritativePos))
+            {
+                return;
+            }
+
+            if (NetworkManager != null && senderId == NetworkManager.LocalClientId)
+            {
+                _coordinator.TryTakeContainerItemSlotLocal(containerSlotId, itemSlotIndex, toSecure);
+                return;
+            }
+
+            bool ok = _coordinator.TryTakeContainerItemForClientOnHost(
+                senderId,
+                containerSlotId,
+                itemSlotIndex,
+                toSecure,
+                authoritativePos,
+                out LootContainerSlotItem takenItem,
+                out byte takenMask,
+                out string feedback,
+                out bool needsAuthStatePush);
+
+            if (ok && takenItem != null)
+            {
+                if (needsAuthStatePush)
+                {
+                    PushAuthoritativeState();
+                }
+
+                PushEnemyAndLootSnapshot();
+                NotifyClientContainerItemGrantedClientRpc(
+                    containerSlotId,
+                    itemSlotIndex,
+                    takenItem.ItemId,
+                    takenItem.Quantity,
+                    toSecure,
+                    (ushort)takenItem.Attachments,
+                    takenMask,
+                    RpcTarget.Single(senderId, RpcTargetUse.Temp));
+            }
+            else if (!string.IsNullOrEmpty(feedback))
+            {
+                NotifyClientContainerStateClientRpc(
+                    containerSlotId,
+                    isSearched: true,
+                    takenMask,
+                    openPopup: false,
+                    feedback,
+                    RpcTarget.Single(senderId, RpcTargetUse.Temp));
+            }
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+        public void RequestClientTakeAllContainerItemsServerRpc(
+            int containerSlotId,
+            Vector3 playerFootPos,
+            RpcParams rpcParams = default)
+        {
+            if (!IsServer || _coordinator == null || _coordinator.CurrentPhase != GameLoopPhase.InRaid)
+            {
+                return;
+            }
+
+            ulong senderId = rpcParams.Receive.SenderClientId;
+            if (!ValidateClientLootRequestOnServer(senderId, playerFootPos, out Vector3 authoritativePos))
+            {
+                return;
+            }
+
+            if (NetworkManager != null && senderId == NetworkManager.LocalClientId)
+            {
+                _coordinator.TryTakeAllContainerItemsLocal(containerSlotId);
+                return;
+            }
+
+            bool anyGranted = _coordinator.TryTakeAllContainerItemsForClientOnHost(
+                senderId,
+                containerSlotId,
+                authoritativePos,
+                out List<LootContainerSlotItem> grantedItems,
+                out byte takenMask,
+                out string feedback,
+                out bool needsAuthStatePush);
+
+            var payload = grantedItems != null && grantedItems.Count > 0
+                ? new CoopContainerGrantedItemNetEntry[grantedItems.Count]
+                : Array.Empty<CoopContainerGrantedItemNetEntry>();
+            for (int i = 0; i < payload.Length; i++)
+            {
+                LootContainerSlotItem g = grantedItems[i];
+                payload[i] = new CoopContainerGrantedItemNetEntry
+                {
+                    ItemSlotIndex = g.SlotIndex,
+                    ItemId = g.ItemId,
+                    Quantity = g.Quantity,
+                    AttachmentFlags = (ushort)g.Attachments
+                };
+            }
+
+            if (anyGranted)
+            {
+                if (needsAuthStatePush)
+                {
+                    PushAuthoritativeState();
+                }
+
+                PushEnemyAndLootSnapshot();
+            }
+
+            NotifyClientContainerTakeAllResultClientRpc(
+                containerSlotId,
+                takenMask,
+                payload,
+                feedback ?? string.Empty,
+                RpcTarget.Single(senderId, RpcTargetUse.Temp));
+        }
+
+        [Rpc(SendTo.SpecifiedInParams)]
+        public void NotifyClientContainerStateClientRpc(
+            int containerSlotId,
+            bool isSearched,
+            byte takenMask,
+            bool openPopup,
+            string feedbackMessage,
+            RpcParams rpcParams = default)
+        {
+            if (IsServer || _coordinator == null)
+            {
+                return;
+            }
+
+            _coordinator.ApplyClientContainerStateUpdate(containerSlotId, isSearched, takenMask, openPopup, feedbackMessage);
+        }
+
+        [Rpc(SendTo.SpecifiedInParams)]
+        public void NotifyClientContainerItemGrantedClientRpc(
+            int containerSlotId,
+            int itemSlotIndex,
+            string itemId,
+            int quantity,
+            bool toSecure,
+            ushort attachmentFlags,
+            byte takenMask,
+            RpcParams rpcParams = default)
+        {
+            if (IsServer || _coordinator == null)
+            {
+                return;
+            }
+
+            _coordinator.ApplyClientContainerItemGranted(
+                containerSlotId,
+                itemSlotIndex,
+                itemId,
+                quantity,
+                toSecure,
+                (WeaponAttachmentFlags)attachmentFlags,
+                takenMask);
+        }
+
+        [Rpc(SendTo.SpecifiedInParams)]
+        public void NotifyClientContainerTakeAllResultClientRpc(
+            int containerSlotId,
+            byte takenMask,
+            CoopContainerGrantedItemNetEntry[] grantedItems,
+            string feedbackMessage,
+            RpcParams rpcParams = default)
+        {
+            if (IsServer || _coordinator == null)
+            {
+                return;
+            }
+
+            _coordinator.ApplyClientContainerTakeAllResult(containerSlotId, takenMask, grantedItems, feedbackMessage);
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void RequestClientDropWorldItemServerRpc(
             string itemId,
             int quantity,
@@ -4487,6 +4808,11 @@ namespace ZSE.Game.Runtime
             if (snap.LootedWorldSeedSlotIds != null && snap.LootedWorldSeedSlotIds.Length > 0)
             {
                 _coordinator.ApplyClientReplicatedWorldSeedLootedIds(snap.LootedWorldSeedSlotIds);
+            }
+
+            if (snap.ContainerStates != null && snap.ContainerStates.Length > 0)
+            {
+                _coordinator.ApplyClientReplicatedContainerStates(snap.ContainerStates);
             }
 
             SyncClientReplicatedWorldDrops(snap.DynamicDrops);

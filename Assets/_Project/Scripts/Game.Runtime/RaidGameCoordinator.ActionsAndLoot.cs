@@ -207,6 +207,11 @@ namespace ZSE.Game.Runtime
 
         public bool TryLootNearestContainer()
         {
+            if (IsLootContainerPopupOpen && _activePopupContainer != null)
+            {
+                return TryTakeAllContainerItemsLocal(_activePopupContainer.ContainerSlotId);
+            }
+
             if (!IsAuthority)
             {
                 if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
@@ -226,6 +231,12 @@ namespace ZSE.Game.Runtime
                     {
                         _cachedNetAuth.RequestClientOpenOutpostChestServerRpc(_playerController.FootWorldPosition);
                         return true;
+                    }
+
+                    LootContainerInteractable nearLoot = FindNearestAvailableLoot(checkPos, eyePos, _playerController.transform);
+                    if (nearLoot != null && nearLoot.IsSearchableContainer)
+                    {
+                        return TryStartOrOpenSearchableContainer(nearLoot);
                     }
 
                     // Always forward to Host so dynamically spawned world drops are resolved authoritatively;
@@ -282,6 +293,11 @@ namespace ZSE.Game.Runtime
             if (nearest == null)
             {
                 return false;
+            }
+
+            if (nearest.IsSearchableContainer)
+            {
+                return TryStartOrOpenSearchableContainer(nearest);
             }
 
             if (!nearest.TryLoot(this))
@@ -348,7 +364,7 @@ namespace ZSE.Game.Runtime
             // BUG-4.7: Lift client foot position by capsule center height (~1.08m) for vertical loot range parity with Host.
             Vector3 checkPos = worldPosition + (Vector3.up * 1.08f);
             Vector3 clientEyePos = ResolveEyePositionForClient(clientId, worldPosition);
-            LootContainerInteractable nearest = FindNearestAvailableLoot(checkPos, clientEyePos, ignoredPlayerRoot: null);
+            LootContainerInteractable nearest = FindNearestAvailableLoot(checkPos, clientEyePos, ignoredPlayerRoot: null, includeSearchable: false);
             if (nearest == null)
             {
                 return false;
@@ -1563,6 +1579,11 @@ namespace ZSE.Game.Runtime
             {
                 _optionsModal.Close(notify: false);
             }
+            if (effectiveOpen)
+            {
+                CancelActiveLootSearch(silent: true);
+                CloseLootContainerPopup(syncCursor: false);
+            }
 
             if (_inventoryOverlay != null)
             {
@@ -1621,6 +1642,9 @@ namespace ZSE.Game.Runtime
                 {
                     StopLocalReviveHold();
                 }
+
+                CancelActiveLootSearch(silent: true);
+                CloseLootContainerPopup(syncCursor: false);
 
                 if (_inventoryOverlay != null && _inventoryOverlay.IsOpen)
                 {
@@ -3107,6 +3131,45 @@ namespace ZSE.Game.Runtime
 
             bool hostCanAct = !_spectatorState.IsSpectating && !IsLocalPlayerDownedOrDead();
 
+            if (IsLootContainerPopupOpen)
+            {
+                if (_isHoldingRevive)
+                {
+                    StopLocalReviveHold();
+                }
+
+                _playerController?.SetInteractableTargetInRange(true);
+                if (kb.escapeKey.wasPressedThisFrame || kb.tabKey.wasPressedThisFrame || kb.iKey.wasPressedThisFrame)
+                {
+                    CloseLootContainerPopup();
+                    return;
+                }
+
+                if (kb.eKey.wasPressedThisFrame && _activePopupContainer != null)
+                {
+                    TryTakeAllContainerItemsLocal(_activePopupContainer.ContainerSlotId);
+                    _playerController?.NotifyInteractionTriggeredByEThisFrame();
+                    return;
+                }
+
+                return;
+            }
+
+            if (_lootSearchSession.IsActive)
+            {
+                if (_isHoldingRevive)
+                {
+                    StopLocalReviveHold();
+                }
+
+                _playerController?.SetInteractableTargetInRange(true);
+                if (kb.escapeKey.wasPressedThisFrame || kb.tabKey.wasPressedThisFrame)
+                {
+                    CancelActiveLootSearch(silent: false);
+                    return;
+                }
+            }
+
             bool invOpen = _inventoryOverlay != null && _inventoryOverlay.IsOpen;
             if (invOpen)
             {
@@ -3295,17 +3358,21 @@ namespace ZSE.Game.Runtime
         private LootContainerInteractable FindNearestAvailableLoot(Vector3 playerPos)
         {
             Vector3 eyePos = ResolveEyePositionForInteraction(playerPos, out Transform ignoredRoot);
-            return FindNearestAvailableLoot(playerPos, eyePos, ignoredRoot);
+            return FindNearestAvailableLoot(playerPos, eyePos, ignoredRoot, includeSearchable: true);
         }
 
-        private LootContainerInteractable FindNearestAvailableLoot(Vector3 playerPos, Vector3 eyePos, Transform ignoredPlayerRoot)
+        private LootContainerInteractable FindNearestAvailableLoot(
+            Vector3 playerPos,
+            Vector3 eyePos,
+            Transform ignoredPlayerRoot,
+            bool includeSearchable = true)
         {
             LootContainerInteractable best = null;
             float bestDistSq = float.MaxValue;
             for (int i = 0; i < _lootContainers.Length; i++)
             {
                 LootContainerInteractable c = _lootContainers[i];
-                if (c == null || c.IsLooted || !c.IsPlayerInRange(playerPos) || !c.HasLineOfSight(eyePos, ignoredPlayerRoot))
+                if (c == null || (!includeSearchable && c.IsSearchableContainer) || c.IsFullyLooted || !c.IsPlayerInRange(playerPos) || !c.HasLineOfSight(eyePos, ignoredPlayerRoot))
                 {
                     continue;
                 }
@@ -3321,7 +3388,7 @@ namespace ZSE.Game.Runtime
             for (int i = 0; i < _dynamicLootContainers.Count; i++)
             {
                 LootContainerInteractable c = _dynamicLootContainers[i];
-                if (c == null || c.IsLooted || !c.IsPlayerInRange(playerPos) || !c.HasLineOfSight(eyePos, ignoredPlayerRoot))
+                if (c == null || (!includeSearchable && c.IsSearchableContainer) || c.IsFullyLooted || !c.IsPlayerInRange(playerPos) || !c.HasLineOfSight(eyePos, ignoredPlayerRoot))
                 {
                     continue;
                 }
@@ -3337,7 +3404,58 @@ namespace ZSE.Game.Runtime
             for (int i = 0; i < _worldSeedLootContainers.Count; i++)
             {
                 LootContainerInteractable c = _worldSeedLootContainers[i];
-                if (c == null || c.IsLooted || !c.IsPlayerInRange(playerPos) || !c.HasLineOfSight(eyePos, ignoredPlayerRoot))
+                if (c == null || (!includeSearchable && c.IsSearchableContainer) || c.IsFullyLooted || !c.IsPlayerInRange(playerPos) || !c.HasLineOfSight(eyePos, ignoredPlayerRoot))
+                {
+                    continue;
+                }
+
+                float dSq = (c.transform.position - playerPos).sqrMagnitude;
+                if (dSq < bestDistSq)
+                {
+                    bestDistSq = dSq;
+                    best = c;
+                }
+            }
+
+            if (includeSearchable)
+            {
+                for (int i = 0; i < _searchableLootContainers.Count; i++)
+                {
+                    LootContainerInteractable c = _searchableLootContainers[i];
+                    if (c == null || c.IsFullyLooted || !c.IsPlayerInRange(playerPos) || !c.HasLineOfSight(eyePos, ignoredPlayerRoot))
+                    {
+                        continue;
+                    }
+
+                    float dSq = (c.transform.position - playerPos).sqrMagnitude;
+                    if (dSq < bestDistSq)
+                    {
+                        bestDistSq = dSq;
+                        best = c;
+                    }
+                }
+            }
+
+            return best;
+        }
+
+        private LootContainerInteractable FindNearestEmptySearchedContainer(
+            Vector3 playerPos,
+            Vector3 eyePos,
+            Transform ignoredPlayerRoot)
+        {
+            LootContainerInteractable best = null;
+            float bestDistSq = float.MaxValue;
+            for (int i = 0; i < _searchableLootContainers.Count; i++)
+            {
+                LootContainerInteractable c = _searchableLootContainers[i];
+                if (c == null ||
+                    !c.IsSearchableContainer ||
+                    c.RuntimeState == null ||
+                    !c.RuntimeState.IsSearched ||
+                    c.RuntimeState.RemainingItemCount > 0 ||
+                    !c.IsPlayerInRange(playerPos) ||
+                    !c.HasLineOfSight(eyePos, ignoredPlayerRoot))
                 {
                     continue;
                 }
@@ -3351,6 +3469,1041 @@ namespace ZSE.Game.Runtime
             }
 
             return best;
+        }
+
+        private void EnsureLootContainerOverlay()
+        {
+            if (_lootContainerOverlay == null)
+            {
+                _lootContainerOverlay = FindAnyObjectByType<LootContainerOverlayController>(FindObjectsInactive.Include);
+            }
+
+            if (_lootContainerOverlay == null)
+            {
+                var go = new GameObject("LootContainerOverlay");
+                go.transform.SetParent(transform, false);
+                PanelRenderer pr = go.AddComponent<PanelRenderer>();
+                PanelSettings panelSettings = ResolveOverlayPanelSettings();
+                if (panelSettings != null)
+                {
+                    pr.panelSettings = panelSettings;
+                }
+                pr.sortingOrder = 35;
+                _lootContainerOverlay = go.AddComponent<LootContainerOverlayController>();
+                _lootContainerOverlay.EnsureVisualTreeBound();
+            }
+            else if (_lootContainerOverlay.PanelRendererComponent == null)
+            {
+                _lootContainerOverlay.EnsureVisualTreeBound();
+            }
+
+            if (_subscribedLootContainerOverlay != _lootContainerOverlay)
+            {
+                DetachLootContainerOverlaySubscription();
+                if (_lootContainerOverlay != null)
+                {
+                    _lootContainerOverlay.OnTakeSlotRequested += HandleLootContainerTakeSlotRequested;
+                    _lootContainerOverlay.OnTakeAllRequested += HandleLootContainerTakeAllRequested;
+                    _lootContainerOverlay.OnCloseRequested += HandleLootContainerCloseRequested;
+                    _subscribedLootContainerOverlay = _lootContainerOverlay;
+                }
+            }
+        }
+
+        private void DetachLootContainerOverlaySubscription()
+        {
+            if (_subscribedLootContainerOverlay != null)
+            {
+                _subscribedLootContainerOverlay.OnTakeSlotRequested -= HandleLootContainerTakeSlotRequested;
+                _subscribedLootContainerOverlay.OnTakeAllRequested -= HandleLootContainerTakeAllRequested;
+                _subscribedLootContainerOverlay.OnCloseRequested -= HandleLootContainerCloseRequested;
+                _subscribedLootContainerOverlay = null;
+            }
+        }
+
+        private PanelSettings ResolveOverlayPanelSettings()
+        {
+            if (_raidHud != null)
+            {
+                PanelRenderer hudPr = _raidHud.GetComponent<PanelRenderer>();
+                if (hudPr != null && hudPr.panelSettings != null) return hudPr.panelSettings;
+            }
+
+            if (_inventoryOverlay != null)
+            {
+                PanelRenderer invPr = _inventoryOverlay.GetComponent<PanelRenderer>();
+                if (invPr != null && invPr.panelSettings != null) return invPr.panelSettings;
+            }
+
+            PanelRenderer anyPr = FindAnyObjectByType<PanelRenderer>(FindObjectsInactive.Include);
+            return anyPr != null ? anyPr.panelSettings : null;
+        }
+
+        private void HandleLootContainerTakeSlotRequested(int containerSlotId, int itemSlotIndex, bool toSecure)
+        {
+            TryTakeContainerItemSlotLocal(containerSlotId, itemSlotIndex, toSecure);
+        }
+
+        private void HandleLootContainerTakeAllRequested(int containerSlotId)
+        {
+            TryTakeAllContainerItemsLocal(containerSlotId);
+        }
+
+        private void HandleLootContainerCloseRequested()
+        {
+            CloseLootContainerPopup();
+        }
+
+        public void RegisterSeededSearchableContainer(LootContainerInteractable container)
+        {
+            if (container == null || !container.IsSearchableContainer || container.ContainerSlotId <= 0)
+            {
+                return;
+            }
+
+            if (!_searchableLootContainers.Contains(container))
+            {
+                _searchableLootContainers.Add(container);
+            }
+
+            _searchableContainersBySlotId[container.ContainerSlotId] = container;
+        }
+
+        public void ClearSeededSearchableContainers()
+        {
+            CancelActiveLootSearch(silent: true);
+            CloseLootContainerPopup(syncCursor: true);
+            if (_lastPromptContainer != null && _lastPromptContainer.IsSearchableContainer)
+            {
+                _lastPromptContainer = null;
+                _cachedContainerPrompt = string.Empty;
+            }
+
+            _searchableLootContainers.Clear();
+            _searchableContainersBySlotId.Clear();
+        }
+
+        public bool TryGetSeededSearchableContainer(int slotId, out LootContainerInteractable container)
+        {
+            if (slotId > 0 && _searchableContainersBySlotId.TryGetValue(slotId, out container) && container != null)
+            {
+                return true;
+            }
+
+            container = null;
+            return false;
+        }
+
+        public bool TryStartOrOpenSearchableContainer(LootContainerInteractable container)
+        {
+            if (container == null || !container.IsSearchableContainer || container.RuntimeState == null)
+            {
+                return false;
+            }
+
+            if (_session == null || _session.Phase != GameLoopPhase.InRaid || _spectatorState.IsSpectating || IsLocalPlayerDownedOrDead())
+            {
+                return false;
+            }
+
+            EnsureLootContainerOverlay();
+
+            if (container.RuntimeState.IsSearched)
+            {
+                CancelActiveLootSearch(silent: true);
+                OpenSearchableContainerPopup(container);
+                return true;
+            }
+
+            Vector3 startFootPos = _playerController != null ? _playerController.FootWorldPosition : container.transform.position;
+            _weaponActionSinceLastSearchTick = false;
+            bool started = _lootSearchSession.Start(
+                container.ContainerSlotId,
+                container.ContainerLabel,
+                container.RuntimeState.SearchDurationSeconds,
+                new SimVector3(startFootPos.x, startFootPos.y, startFootPos.z));
+            if (!started)
+            {
+                return false;
+            }
+
+            _activeSearchContainer = container;
+            _lootContainerOverlay?.ShowSearchProgress(
+                container.ContainerLabel,
+                0f,
+                container.RuntimeState.SearchDurationSeconds);
+
+            PlayQuietContainerSearchFoley();
+            if (IsAuthority && _noiseBus != null)
+            {
+                _noiseBus.Emit(
+                    new SimVector3(container.transform.position.x, container.transform.position.y, container.transform.position.z),
+                    LootSearchSessionState.SearchNoiseRadiusMeters,
+                    0.30f,
+                    NoiseSourceType.FootstepWalk,
+                    _currentRaidElapsedSeconds,
+                    (long)(_currentRaidElapsedSeconds * 60.0));
+            }
+
+            return true;
+        }
+
+        private void PlayQuietContainerSearchFoley()
+        {
+            ZseAmbientAndFoleyController foley = ResolveAmbientAndFoleyController();
+            if (foley != null)
+            {
+                foley.PlayWeaponEquip(heavy: false);
+                return;
+            }
+
+            _proceduralAudio?.PlayLootPickup();
+        }
+
+        private void CancelActiveLootSearch(bool silent)
+        {
+            bool wasActive = _lootSearchSession.IsActive || _activeSearchContainer != null;
+            _lootSearchSession.Cancel(LootSearchCancelReason.PlayerCancelled);
+            _activeSearchContainer = null;
+            _weaponActionSinceLastSearchTick = false;
+            _lootContainerOverlay?.HideSearchProgress();
+            if (!silent && wasActive)
+            {
+                ShowToast("Durchsuchen abgebrochen", 1.6f);
+            }
+        }
+
+        private void TickLootSearch(float deltaTime)
+        {
+            if (!_lootSearchSession.IsActive)
+            {
+                return;
+            }
+
+            bool inRaid = _session != null && _session.Phase == GameLoopPhase.InRaid;
+            if (!inRaid || _playerController == null || _activeSearchContainer == null || !_activeSearchContainer.IsSearchableContainer)
+            {
+                CancelActiveLootSearch(silent: true);
+                return;
+            }
+
+            Keyboard kb = Keyboard.current;
+            bool weaponSwitchedKey = kb != null && (kb.digit1Key.wasPressedThisFrame || kb.digit2Key.wasPressedThisFrame || kb.digit3Key.wasPressedThisFrame);
+            bool weaponAction = _weaponActionSinceLastSearchTick || weaponSwitchedKey;
+            _weaponActionSinceLastSearchTick = false;
+
+            Vector3 footPos = _playerController.FootWorldPosition;
+            Vector3 eyePos = ResolveLocalPlayerEyePosition();
+            Vector3 cPos = _activeSearchContainer.transform.position;
+            bool hasLos = _activeSearchContainer.HasLineOfSight(eyePos, _playerController.transform);
+
+            LootSearchTickOutcome outcome = _lootSearchSession.Tick(
+                deltaTime,
+                new SimVector3(footPos.x, footPos.y, footPos.z),
+                new SimVector3(cPos.x, cPos.y, cPos.z),
+                isSprinting: _playerController.IsSprinting,
+                weaponFiredOrSwitched: weaponAction,
+                isDownedOrDead: IsLocalPlayerDownedOrDead() || _spectatorState.IsSpectating,
+                hasLineOfSight: hasLos,
+                cancelRequested: false);
+
+            if (outcome == LootSearchTickOutcome.InProgress)
+            {
+                float remaining = Mathf.Max(0f, _lootSearchSession.DurationSeconds - _lootSearchSession.ElapsedSeconds);
+                _lootContainerOverlay?.ShowSearchProgress(
+                    _lootSearchSession.ActiveContainerLabel,
+                    _lootSearchSession.Progress01,
+                    remaining);
+                return;
+            }
+
+            if (outcome == LootSearchTickOutcome.Cancelled)
+            {
+                _activeSearchContainer = null;
+                _lootContainerOverlay?.HideSearchProgress();
+                ShowToast("Durchsuchen abgebrochen", 1.6f);
+                return;
+            }
+
+            if (outcome == LootSearchTickOutcome.Completed)
+            {
+                LootContainerInteractable completed = _activeSearchContainer;
+                _activeSearchContainer = null;
+                _lootContainerOverlay?.HideSearchProgress();
+                if (completed == null)
+                {
+                    return;
+                }
+
+                if (IsAuthority)
+                {
+                    CompleteSearchableContainerOnHost(completed);
+                }
+                else
+                {
+                    if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
+                    if (_cachedNetAuth != null && _cachedNetAuth.IsSpawned)
+                    {
+                        _cachedNetAuth.RequestClientCompleteSearchContainerServerRpc(completed.ContainerSlotId, _playerController.FootWorldPosition);
+                    }
+                }
+            }
+        }
+
+        private void CompleteSearchableContainerOnHost(LootContainerInteractable container)
+        {
+            if (!IsAuthority || container == null || !container.IsSearchableContainer || container.RuntimeState == null)
+            {
+                return;
+            }
+
+            container.RuntimeState.MarkSearched();
+            container.SyncLootedFlagFromRuntimeState();
+
+            if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
+            if (_cachedNetAuth != null && _cachedNetAuth.IsSpawned)
+            {
+                _cachedNetAuth.PushEnemyAndLootSnapshot();
+            }
+
+            OpenSearchableContainerPopup(container);
+        }
+
+        private void OpenSearchableContainerPopup(LootContainerInteractable container, string feedbackMessage = null)
+        {
+            if (container == null || !container.IsSearchableContainer || container.RuntimeState == null)
+            {
+                return;
+            }
+
+            EnsureLootContainerOverlay();
+            if (_inventoryOverlay != null && _inventoryOverlay.IsOpen)
+            {
+                _inventoryOverlay.SetOpen(false);
+            }
+
+            if (IsOptionsModalOpen)
+            {
+                _optionsModal.Close(notify: false);
+            }
+
+            if (_isHoldingRevive)
+            {
+                StopLocalReviveHold();
+            }
+
+            _activePopupContainer = container;
+            ComputeLocalContainerHudStats(out ItemsAndLoadoutsConfig iCfg, out float weightKg, out float softCapKg, out int secUsed, out int secMax);
+            _lootContainerOverlay?.OpenContainer(
+                container.RuntimeState,
+                iCfg,
+                weightKg,
+                softCapKg,
+                secUsed,
+                secMax,
+                feedbackMessage);
+            SyncLootModalCursorAndInput();
+        }
+
+        private void RefreshActiveLootContainerPopup(string feedbackMessage = null)
+        {
+            if (!IsLootContainerPopupOpen || _activePopupContainer == null || _activePopupContainer.RuntimeState == null)
+            {
+                return;
+            }
+
+            ComputeLocalContainerHudStats(out ItemsAndLoadoutsConfig iCfg, out float weightKg, out float softCapKg, out int secUsed, out int secMax);
+            _lootContainerOverlay?.RefreshContainer(
+                _activePopupContainer.RuntimeState,
+                iCfg,
+                weightKg,
+                softCapKg,
+                secUsed,
+                secMax,
+                feedbackMessage);
+        }
+
+        private void ComputeLocalContainerHudStats(
+            out ItemsAndLoadoutsConfig itemsCfg,
+            out float currentWeightKg,
+            out float softCapKg,
+            out int secureUsed,
+            out int secureMax)
+        {
+            itemsCfg = _session != null ? _session.Config : ItemsAndLoadoutsConfig.Default();
+            WeaponCatalogConfig wCfg = _weaponCatalog ?? (_session != null ? _session.WeaponCatalog : WeaponCatalogConfig.Default());
+            currentWeightKg = _session != null && _session.CurrentRaid != null
+                ? _session.CurrentRaid.ComputeTotalCarriedWeightKg(itemsCfg, wCfg)
+                : (_survival != null ? _survival.CurrentCarryWeightKg : 0f);
+            softCapKg = _survival != null ? _survival.EffectiveOverweightMaxKg : 28.0f;
+            secureUsed = _session != null && _session.CurrentRaid != null ? _session.CurrentRaid.SecureGrid.EntryCount : 0;
+            secureMax = _session != null && _session.CurrentRaid != null ? _session.CurrentRaid.SecureGrid.MaxEntries : 3;
+        }
+
+        private void TickLootContainerPopup()
+        {
+            if (!IsLootContainerPopupOpen)
+            {
+                return;
+            }
+
+            bool inRaid = _session != null && _session.Phase == GameLoopPhase.InRaid;
+            if (!inRaid ||
+                IsLocalPlayerDownedOrDead() ||
+                _spectatorState.IsSpectating ||
+                _playerController == null ||
+                _activePopupContainer == null ||
+                !_activePopupContainer.IsSearchableContainer)
+            {
+                CloseLootContainerPopup();
+                return;
+            }
+
+            Vector3 delta = _activePopupContainer.transform.position - _playerController.FootWorldPosition;
+            if (Mathf.Abs(delta.y) > 2.4f)
+            {
+                CloseLootContainerPopup();
+                return;
+            }
+
+            delta.y = 0f;
+            if (delta.sqrMagnitude > 3.4f * 3.4f)
+            {
+                CloseLootContainerPopup();
+            }
+        }
+
+        public void CloseLootContainerPopup()
+        {
+            CloseLootContainerPopup(syncCursor: true);
+        }
+
+        private void CloseLootContainerPopup(bool syncCursor)
+        {
+            _activePopupContainer = null;
+            if (_lootContainerOverlay != null && _lootContainerOverlay.IsOpen)
+            {
+                _lootContainerOverlay.Close();
+            }
+
+            if (syncCursor)
+            {
+                SyncLootModalCursorAndInput();
+            }
+        }
+
+        private void SyncLootModalCursorAndInput()
+        {
+            bool anyModalOpen = IsAnyRaidModalOpen;
+            _playerController?.SetInventoryOverlayOpen(anyModalOpen);
+            _raidHud?.SetCrosshairSuppressed(_spectatorState.IsSpectating || anyModalOpen);
+        }
+
+        private bool IsWithinPopupInteractRangeAndLos(LootContainerInteractable container, Vector3 bodyPos, Vector3 eyePos, Transform ignoredRoot)
+        {
+            if (container == null)
+            {
+                return false;
+            }
+
+            Vector3 delta = container.transform.position - bodyPos;
+            if (Mathf.Abs(delta.y) > 2.6f)
+            {
+                return false;
+            }
+
+            delta.y = 0f;
+            if (delta.sqrMagnitude > 3.4f * 3.4f)
+            {
+                return false;
+            }
+
+            return container.HasLineOfSight(eyePos, ignoredRoot);
+        }
+
+        public bool TryTakeContainerItemSlotLocal(int containerSlotId, int itemSlotIndex, bool toSecure)
+        {
+            if (_session == null || _session.Phase != GameLoopPhase.InRaid || _session.CurrentRaid == null || IsLocalPlayerDownedOrDead())
+            {
+                return false;
+            }
+
+            if (!IsAuthority)
+            {
+                if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
+                if (_cachedNetAuth != null && _cachedNetAuth.IsSpawned && _playerController != null)
+                {
+                    _cachedNetAuth.RequestClientTakeContainerItemServerRpc(
+                        containerSlotId,
+                        itemSlotIndex,
+                        toSecure,
+                        _playerController.FootWorldPosition);
+                    return true;
+                }
+
+                return false;
+            }
+
+            if (!TryGetSeededSearchableContainer(containerSlotId, out LootContainerInteractable container) ||
+                container.RuntimeState == null ||
+                !container.RuntimeState.IsSearched)
+            {
+                return false;
+            }
+
+            if (_playerController != null &&
+                !IsWithinPopupInteractRangeAndLos(container, _playerController.transform.position, ResolveLocalPlayerEyePosition(), _playerController.transform))
+            {
+                CloseLootContainerPopup();
+                return false;
+            }
+
+            if (!container.RuntimeState.TryTakeSlot(itemSlotIndex, out LootContainerSlotItem item))
+            {
+                RefreshActiveLootContainerPopup("Item nicht mehr verfügbar.");
+                return false;
+            }
+
+            WeaponAttachmentFlags sanitizedMods = SanitizeDropAttachments(item.ItemId, item.Attachments);
+            if (toSecure)
+            {
+                bool isRaidOnly = _session.Config.TryGetItem(item.ItemId, out ItemDefinition def) && def.IsRaidOnlyItem;
+                if (isRaidOnly)
+                {
+                    container.RuntimeState.TryRollbackSlot(itemSlotIndex);
+                    RefreshActiveLootContainerPopup("Nur In-Raid — kann nicht im Secure-Container verstaut werden!");
+                    return false;
+                }
+
+                InventoryGrid secGrid = _session.CurrentRaid.SecureGrid;
+                if (!secGrid.CanAutoAdd(item.ItemId, item.Quantity, _session.Config, sanitizedMods))
+                {
+                    container.RuntimeState.TryRollbackSlot(itemSlotIndex);
+                    RefreshActiveLootContainerPopup(string.Format(
+                        CultureInfo.InvariantCulture,
+                        "Secure-Container voll ({0}/{1})!",
+                        secGrid.EntryCount,
+                        secGrid.MaxEntries));
+                    return false;
+                }
+            }
+
+            bool added = RequestAddRaidLoot(item.ItemId, item.Quantity, preferSecureContainer: toSecure, sanitizedMods);
+            if (!added)
+            {
+                container.RuntimeState.TryRollbackSlot(itemSlotIndex);
+                InventoryGrid secGrid = _session.CurrentRaid.SecureGrid;
+                string err = toSecure
+                    ? string.Format(CultureInfo.InvariantCulture, "Secure-Container voll ({0}/{1})!", secGrid.EntryCount, secGrid.MaxEntries)
+                    : "Rucksack voll!";
+                RefreshActiveLootContainerPopup(err);
+                return false;
+            }
+
+            container.SyncLootedFlagFromRuntimeState();
+            _proceduralAudio?.PlayLootPickup();
+            if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
+            if (_cachedNetAuth != null && _cachedNetAuth.IsSpawned)
+            {
+                _cachedNetAuth.PushEnemyAndLootSnapshot();
+            }
+
+            RefreshRaidHud();
+            RefreshInventoryOverlay();
+            RefreshActiveLootContainerPopup(string.Empty);
+            return true;
+        }
+
+        public bool TryTakeAllContainerItemsLocal(int containerSlotId)
+        {
+            if (_session == null || _session.Phase != GameLoopPhase.InRaid || _session.CurrentRaid == null || IsLocalPlayerDownedOrDead())
+            {
+                return false;
+            }
+
+            if (!IsAuthority)
+            {
+                if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
+                if (_cachedNetAuth != null && _cachedNetAuth.IsSpawned && _playerController != null)
+                {
+                    _cachedNetAuth.RequestClientTakeAllContainerItemsServerRpc(
+                        containerSlotId,
+                        _playerController.FootWorldPosition);
+                    return true;
+                }
+
+                return false;
+            }
+
+            if (!TryGetSeededSearchableContainer(containerSlotId, out LootContainerInteractable container) ||
+                container.RuntimeState == null ||
+                !container.RuntimeState.IsSearched)
+            {
+                return false;
+            }
+
+            if (_playerController != null &&
+                !IsWithinPopupInteractRangeAndLos(container, _playerController.transform.position, ResolveLocalPlayerEyePosition(), _playerController.transform))
+            {
+                CloseLootContainerPopup();
+                return false;
+            }
+
+            int takenCount = 0;
+            bool anyFailed = false;
+            int slotCount = container.RuntimeState.Slots.Count;
+            for (int i = 0; i < slotCount; i++)
+            {
+                if (container.RuntimeState.Slots[i].IsTaken)
+                {
+                    continue;
+                }
+
+                if (!container.RuntimeState.TryTakeSlot(i, out LootContainerSlotItem item))
+                {
+                    continue;
+                }
+
+                WeaponAttachmentFlags sanitizedMods = SanitizeDropAttachments(item.ItemId, item.Attachments);
+                if (!RequestAddRaidLoot(item.ItemId, item.Quantity, preferSecureContainer: false, sanitizedMods))
+                {
+                    container.RuntimeState.TryRollbackSlot(i);
+                    anyFailed = true;
+                    continue;
+                }
+
+                takenCount++;
+            }
+
+            if (takenCount > 0)
+            {
+                container.SyncLootedFlagFromRuntimeState();
+                _proceduralAudio?.PlayLootPickup();
+                if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
+                if (_cachedNetAuth != null && _cachedNetAuth.IsSpawned)
+                {
+                    _cachedNetAuth.PushEnemyAndLootSnapshot();
+                }
+
+                RefreshRaidHud();
+                RefreshInventoryOverlay();
+            }
+
+            if (container.RuntimeState.RemainingItemCount == 0)
+            {
+                CloseLootContainerPopup();
+            }
+            else if (anyFailed)
+            {
+                RefreshActiveLootContainerPopup("Rucksack voll — restliche Items bleiben im Container.");
+            }
+            else
+            {
+                RefreshActiveLootContainerPopup();
+            }
+
+            return takenCount > 0;
+        }
+
+        public void FillReplicatedContainerStates(List<CoopContainerStateNetEntry> destination)
+        {
+            if (destination == null)
+            {
+                return;
+            }
+
+            for (int i = 0; i < _searchableLootContainers.Count; i++)
+            {
+                LootContainerInteractable c = _searchableLootContainers[i];
+                if (c == null || !c.IsSearchableContainer || c.RuntimeState == null)
+                {
+                    continue;
+                }
+
+                bool searched = c.RuntimeState.IsSearched;
+                byte mask = c.RuntimeState.TakenMask;
+                if (!searched && mask == 0)
+                {
+                    continue;
+                }
+
+                destination.Add(new CoopContainerStateNetEntry
+                {
+                    SlotId = c.ContainerSlotId,
+                    Flags = CoopContainerStateNetEntry.PackFlags(searched, mask)
+                });
+            }
+        }
+
+        public void ApplyClientReplicatedContainerStates(CoopContainerStateNetEntry[] states)
+        {
+            if (states == null || states.Length == 0)
+            {
+                return;
+            }
+
+            for (int i = 0; i < states.Length; i++)
+            {
+                CoopContainerStateNetEntry entry = states[i];
+                if (TryGetSeededSearchableContainer(entry.SlotId, out LootContainerInteractable c))
+                {
+                    c.ApplyReplicatedContainerState(entry.IsSearched, entry.TakenMask);
+                    if (IsLootContainerPopupOpen && _activePopupContainer == c)
+                    {
+                        RefreshActiveLootContainerPopup();
+                    }
+                }
+            }
+        }
+
+        public bool TryCompleteSearchContainerForClientOnHost(
+            ulong clientId,
+            int containerSlotId,
+            Vector3 playerFootPos,
+            out byte takenMask,
+            out string feedbackMessage)
+        {
+            takenMask = 0;
+            feedbackMessage = string.Empty;
+            if (!IsAuthority || _session == null || _session.Phase != GameLoopPhase.InRaid)
+            {
+                return false;
+            }
+
+            if (_participantSystem != null && _participantSystem.TryGetParticipant(clientId, out CoopRaidParticipantState p) && !p.CanMoveAndAct)
+            {
+                return false;
+            }
+
+            if (!TryGetSeededSearchableContainer(containerSlotId, out LootContainerInteractable container) ||
+                container.RuntimeState == null)
+            {
+                return false;
+            }
+
+            Vector3 checkPos = playerFootPos + (Vector3.up * 1.08f);
+            Vector3 eyePos = ResolveEyePositionForClient(clientId, playerFootPos);
+            if (!IsWithinPopupInteractRangeAndLos(container, checkPos, eyePos, ignoredRoot: null))
+            {
+                return false;
+            }
+
+            bool wasSearched = container.RuntimeState.IsSearched;
+            container.RuntimeState.MarkSearched();
+            container.SyncLootedFlagFromRuntimeState();
+            takenMask = container.RuntimeState.TakenMask;
+
+            if (!wasSearched && _noiseBus != null)
+            {
+                _noiseBus.Emit(
+                    new SimVector3(container.transform.position.x, container.transform.position.y, container.transform.position.z),
+                    LootSearchSessionState.SearchNoiseRadiusMeters,
+                    0.30f,
+                    NoiseSourceType.FootstepWalk,
+                    _currentRaidElapsedSeconds,
+                    (long)(_currentRaidElapsedSeconds * 60.0));
+            }
+
+            _participantsEnteredCombatOrLoot.Add(clientId);
+            _participantSystem?.MarkParticipantEnteredCombatOrLoot(clientId);
+            return true;
+        }
+
+        public bool TryTakeContainerItemForClientOnHost(
+            ulong clientId,
+            int containerSlotId,
+            int itemSlotIndex,
+            bool toSecure,
+            Vector3 playerFootPos,
+            out LootContainerSlotItem takenItem,
+            out byte takenMask,
+            out string feedbackMessage,
+            out bool needsAuthStatePush)
+        {
+            takenItem = null;
+            takenMask = 0;
+            feedbackMessage = string.Empty;
+            needsAuthStatePush = false;
+            if (!IsAuthority || _session == null || _session.Phase != GameLoopPhase.InRaid)
+            {
+                return false;
+            }
+
+            CoopRaidParticipantState p = null;
+            if (_participantSystem != null && _participantSystem.TryGetParticipant(clientId, out p) && !p.CanMoveAndAct)
+            {
+                return false;
+            }
+
+            if (!TryGetSeededSearchableContainer(containerSlotId, out LootContainerInteractable container) ||
+                container.RuntimeState == null ||
+                !container.RuntimeState.IsSearched)
+            {
+                return false;
+            }
+
+            takenMask = container.RuntimeState.TakenMask;
+            Vector3 checkPos = playerFootPos + (Vector3.up * 1.08f);
+            Vector3 eyePos = ResolveEyePositionForClient(clientId, playerFootPos);
+            if (!IsWithinPopupInteractRangeAndLos(container, checkPos, eyePos, ignoredRoot: null))
+            {
+                return false;
+            }
+
+            if (!container.RuntimeState.TryTakeSlot(itemSlotIndex, out LootContainerSlotItem item))
+            {
+                feedbackMessage = "Item wurde bereits genommen.";
+                return false;
+            }
+
+            WeaponAttachmentFlags sanitizedMods = SanitizeDropAttachments(item.ItemId, item.Attachments);
+            ItemsAndLoadoutsConfig iCfg = _session != null ? _session.Config : ItemsAndLoadoutsConfig.Default();
+            if (p != null && p.Loadout != null)
+            {
+                if (toSecure)
+                {
+                    bool isRaidOnly = iCfg.TryGetItem(item.ItemId, out ItemDefinition def) && def.IsRaidOnlyItem;
+                    if (isRaidOnly)
+                    {
+                        container.RuntimeState.TryRollbackSlot(itemSlotIndex);
+                        takenMask = container.RuntimeState.TakenMask;
+                        feedbackMessage = "Nur In-Raid — kann nicht im Secure-Container verstaut werden!";
+                        return false;
+                    }
+
+                    InventoryGrid secGrid = p.Loadout.SecureGrid;
+                    if (!secGrid.CanAutoAdd(item.ItemId, item.Quantity, iCfg, sanitizedMods))
+                    {
+                        container.RuntimeState.TryRollbackSlot(itemSlotIndex);
+                        takenMask = container.RuntimeState.TakenMask;
+                        feedbackMessage = string.Format(
+                            CultureInfo.InvariantCulture,
+                            "Secure-Container voll ({0}/{1})!",
+                            secGrid.EntryCount,
+                            secGrid.MaxEntries);
+                        return false;
+                    }
+                }
+
+                bool added = p.Loadout.TryAddFoundLoot(item.ItemId, item.Quantity, preferSecureContainer: toSecure, sanitizedMods);
+                if (!added)
+                {
+                    container.RuntimeState.TryRollbackSlot(itemSlotIndex);
+                    takenMask = container.RuntimeState.TakenMask;
+                    feedbackMessage = toSecure
+                        ? string.Format(
+                            CultureInfo.InvariantCulture,
+                            "Secure-Container voll ({0}/{1})!",
+                            p.Loadout.SecureGrid.EntryCount,
+                            p.Loadout.SecureGrid.MaxEntries)
+                        : "Rucksack voll!";
+                    return false;
+                }
+
+                p.SyncLegacySlotViews(_weaponCatalog);
+                if (string.Equals(item.ItemId, p.Slot1AmmoItemId, StringComparison.Ordinal) ||
+                    string.Equals(item.ItemId, p.Slot2AmmoItemId, StringComparison.Ordinal) ||
+                    string.Equals(item.ItemId, p.Loadout.AmmoItemId, StringComparison.Ordinal))
+                {
+                    needsAuthStatePush = true;
+                }
+            }
+
+            container.SyncLootedFlagFromRuntimeState();
+            takenMask = container.RuntimeState.TakenMask;
+            takenItem = new LootContainerSlotItem(itemSlotIndex, item.ItemId, item.Quantity, toSecure, sanitizedMods, isTaken: true);
+            _participantsEnteredCombatOrLoot.Add(clientId);
+            _participantSystem?.MarkParticipantEnteredCombatOrLoot(clientId);
+            return true;
+        }
+
+        public bool TryTakeAllContainerItemsForClientOnHost(
+            ulong clientId,
+            int containerSlotId,
+            Vector3 playerFootPos,
+            out List<LootContainerSlotItem> grantedItems,
+            out byte takenMask,
+            out string feedbackMessage,
+            out bool needsAuthStatePush)
+        {
+            grantedItems = new List<LootContainerSlotItem>(3);
+            takenMask = 0;
+            feedbackMessage = string.Empty;
+            needsAuthStatePush = false;
+            if (!IsAuthority || _session == null || _session.Phase != GameLoopPhase.InRaid)
+            {
+                return false;
+            }
+
+            CoopRaidParticipantState p = null;
+            if (_participantSystem != null && _participantSystem.TryGetParticipant(clientId, out p) && !p.CanMoveAndAct)
+            {
+                return false;
+            }
+
+            if (!TryGetSeededSearchableContainer(containerSlotId, out LootContainerInteractable container) ||
+                container.RuntimeState == null ||
+                !container.RuntimeState.IsSearched)
+            {
+                return false;
+            }
+
+            takenMask = container.RuntimeState.TakenMask;
+            Vector3 checkPos = playerFootPos + (Vector3.up * 1.08f);
+            Vector3 eyePos = ResolveEyePositionForClient(clientId, playerFootPos);
+            if (!IsWithinPopupInteractRangeAndLos(container, checkPos, eyePos, ignoredRoot: null))
+            {
+                return false;
+            }
+
+            bool anyFailed = false;
+            int slotCount = container.RuntimeState.Slots.Count;
+            for (int i = 0; i < slotCount; i++)
+            {
+                if (container.RuntimeState.Slots[i].IsTaken)
+                {
+                    continue;
+                }
+
+                if (!container.RuntimeState.TryTakeSlot(i, out LootContainerSlotItem item))
+                {
+                    continue;
+                }
+
+                WeaponAttachmentFlags sanitizedMods = SanitizeDropAttachments(item.ItemId, item.Attachments);
+                if (p != null && p.Loadout != null)
+                {
+                    if (!p.Loadout.TryAddFoundLoot(item.ItemId, item.Quantity, preferSecureContainer: false, sanitizedMods))
+                    {
+                        container.RuntimeState.TryRollbackSlot(i);
+                        anyFailed = true;
+                        continue;
+                    }
+
+                    if (string.Equals(item.ItemId, p.Slot1AmmoItemId, StringComparison.Ordinal) ||
+                        string.Equals(item.ItemId, p.Slot2AmmoItemId, StringComparison.Ordinal) ||
+                        string.Equals(item.ItemId, p.Loadout.AmmoItemId, StringComparison.Ordinal))
+                    {
+                        needsAuthStatePush = true;
+                    }
+                }
+
+                grantedItems.Add(new LootContainerSlotItem(i, item.ItemId, item.Quantity, preferSecure: false, sanitizedMods, isTaken: true));
+            }
+
+            if (grantedItems.Count > 0)
+            {
+                p?.SyncLegacySlotViews(_weaponCatalog);
+                container.SyncLootedFlagFromRuntimeState();
+                _participantsEnteredCombatOrLoot.Add(clientId);
+                _participantSystem?.MarkParticipantEnteredCombatOrLoot(clientId);
+            }
+
+            takenMask = container.RuntimeState.TakenMask;
+            if (anyFailed)
+            {
+                feedbackMessage = "Rucksack voll — restliche Items bleiben im Container.";
+            }
+
+            return grantedItems.Count > 0;
+        }
+
+        public void ApplyClientContainerStateUpdate(
+            int containerSlotId,
+            bool isSearched,
+            byte takenMask,
+            bool openPopup,
+            string feedbackMessage)
+        {
+            if (IsAuthority)
+            {
+                return;
+            }
+
+            if (!TryGetSeededSearchableContainer(containerSlotId, out LootContainerInteractable container))
+            {
+                return;
+            }
+
+            container.ApplyReplicatedContainerState(isSearched, takenMask);
+            if (openPopup)
+            {
+                OpenSearchableContainerPopup(container, feedbackMessage);
+            }
+            else if (IsLootContainerPopupOpen && _activePopupContainer == container)
+            {
+                RefreshActiveLootContainerPopup(feedbackMessage);
+            }
+            else if (!string.IsNullOrEmpty(feedbackMessage))
+            {
+                ShowToast(feedbackMessage, 2.2f);
+            }
+        }
+
+        public void ApplyClientContainerItemGranted(
+            int containerSlotId,
+            int itemSlotIndex,
+            string itemId,
+            int quantity,
+            bool toSecure,
+            WeaponAttachmentFlags attachments,
+            byte takenMask)
+        {
+            if (IsAuthority)
+            {
+                return;
+            }
+
+            ApplyClientGrantedLootPickup(itemId, quantity, toSecure, attachments);
+            if (TryGetSeededSearchableContainer(containerSlotId, out LootContainerInteractable container))
+            {
+                container.ApplyReplicatedContainerState(true, takenMask);
+                if (IsLootContainerPopupOpen && _activePopupContainer == container)
+                {
+                    RefreshActiveLootContainerPopup(string.Empty);
+                }
+            }
+        }
+
+        public void ApplyClientContainerTakeAllResult(
+            int containerSlotId,
+            byte takenMask,
+            CoopContainerGrantedItemNetEntry[] grantedItems,
+            string feedbackMessage)
+        {
+            if (IsAuthority)
+            {
+                return;
+            }
+
+            if (grantedItems != null)
+            {
+                for (int i = 0; i < grantedItems.Length; i++)
+                {
+                    CoopContainerGrantedItemNetEntry g = grantedItems[i];
+                    ApplyClientGrantedLootPickup(g.ItemId, g.Quantity, preferSecure: false, (WeaponAttachmentFlags)g.AttachmentFlags);
+                }
+            }
+
+            if (TryGetSeededSearchableContainer(containerSlotId, out LootContainerInteractable container))
+            {
+                container.ApplyReplicatedContainerState(true, takenMask);
+                if (container.RuntimeState != null && container.RuntimeState.RemainingItemCount == 0)
+                {
+                    if (_activePopupContainer == container)
+                    {
+                        CloseLootContainerPopup();
+                    }
+                }
+                else if (IsLootContainerPopupOpen && _activePopupContainer == container)
+                {
+                    RefreshActiveLootContainerPopup(feedbackMessage);
+                }
+            }
+            else if (!string.IsNullOrEmpty(feedbackMessage))
+            {
+                ShowToast(feedbackMessage, 2.4f);
+            }
         }
 
         private ExtractionZoneBehaviour FindActiveExtractionZone(Vector3 playerPos)
@@ -4786,7 +5939,9 @@ namespace ZSE.Game.Runtime
                 return true;
             }
 
-            return FindNearestAvailableLoot(bodyPos, eyePos, _playerController.transform) != null;
+            return IsLootContainerPopupOpen ||
+                   _lootSearchSession.IsActive ||
+                   FindNearestAvailableLoot(bodyPos, eyePos, _playerController.transform) != null;
         }
 
         private void EnsureItemUseCancelSubscription()
@@ -6554,6 +7709,45 @@ namespace ZSE.Game.Runtime
                 }
 
                 return;
+            }
+
+            if (IsLootContainerPopupOpen)
+            {
+                if (_isHoldingRevive)
+                {
+                    StopLocalReviveHold();
+                }
+
+                _playerController?.SetInteractableTargetInRange(true);
+                if (kb.escapeKey.wasPressedThisFrame || kb.tabKey.wasPressedThisFrame || kb.iKey.wasPressedThisFrame)
+                {
+                    CloseLootContainerPopup();
+                    return;
+                }
+
+                if (kb.eKey.wasPressedThisFrame && _activePopupContainer != null)
+                {
+                    TryTakeAllContainerItemsLocal(_activePopupContainer.ContainerSlotId);
+                    _playerController?.NotifyInteractionTriggeredByEThisFrame();
+                    return;
+                }
+
+                return;
+            }
+
+            if (_lootSearchSession.IsActive)
+            {
+                if (_isHoldingRevive)
+                {
+                    StopLocalReviveHold();
+                }
+
+                _playerController?.SetInteractableTargetInRange(true);
+                if (kb.escapeKey.wasPressedThisFrame || kb.tabKey.wasPressedThisFrame)
+                {
+                    CancelActiveLootSearch(silent: false);
+                    return;
+                }
             }
 
             bool invOpen = _inventoryOverlay != null && _inventoryOverlay.IsOpen;

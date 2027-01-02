@@ -57,6 +57,7 @@ namespace ZSE.Core.Simulation
         public float YawDegrees { get; }
         public string BuildingId { get; }
         public int SectorRiskTier { get; }
+        public LootBuildingClass BuildingClass { get; }
 
         public WorldLooseItemAnchorSpec(
             int anchorId,
@@ -64,7 +65,8 @@ namespace ZSE.Core.Simulation
             SimVector3 position,
             float yawDegrees,
             string buildingId = "",
-            int sectorRiskTier = 1)
+            int sectorRiskTier = 1,
+            LootBuildingClass buildingClass = LootBuildingClass.Residential)
         {
             AnchorId = anchorId;
             ZoneKind = zoneKind;
@@ -72,6 +74,7 @@ namespace ZSE.Core.Simulation
             YawDegrees = yawDegrees;
             BuildingId = buildingId ?? string.Empty;
             SectorRiskTier = Math.Max(1, sectorRiskTier);
+            BuildingClass = buildingClass;
         }
     }
 
@@ -238,9 +241,21 @@ namespace ZSE.Core.Simulation
             IReadOnlyList<WorldLootCrateAnchorSpec> crateAnchors,
             IReadOnlyList<WorldLooseItemAnchorSpec> looseAnchors,
             WorldLootPlanConfig config = null,
-            bool isNight = false)
+            bool isNight = false,
+            string sectorId = "sector_01_lindenstrasse",
+            LootSystemConfig lootConfig = null)
         {
-            return Plan(seed, worldSizeMeters, crateAnchors, looseAnchors, config, blockedObstacles: null, isPositionClear: null, isNight: isNight);
+            return Plan(
+                seed,
+                worldSizeMeters,
+                crateAnchors,
+                looseAnchors,
+                config,
+                blockedObstacles: null,
+                isPositionClear: null,
+                isNight: isNight,
+                sectorId: sectorId,
+                lootConfig: lootConfig);
         }
 
         public static WorldLootPlanResult Plan(
@@ -251,9 +266,13 @@ namespace ZSE.Core.Simulation
             WorldLootPlanConfig config,
             IReadOnlyList<WorldObb2D> blockedObstacles,
             Func<SimVector3, LooseItemZoneKind, float, bool> isPositionClear = null,
-            bool isNight = false)
+            bool isNight = false,
+            string sectorId = "sector_01_lindenstrasse",
+            LootSystemConfig lootConfig = null)
         {
             WorldLootPlanConfig cfg = config ?? new WorldLootPlanConfig();
+            LootSystemConfig effectiveLootConfig = lootConfig ?? LootSystemConfig.Default();
+            int sectorIndex = effectiveLootConfig.ResolveSectorIndex(sectorId);
             float effectiveWorldSize = worldSizeMeters > 0f ? worldSizeMeters : 600f;
             float halfWorld = effectiveWorldSize * 0.5f;
 
@@ -272,7 +291,9 @@ namespace ZSE.Core.Simulation
                 cfg,
                 blockedObstacles,
                 isPositionClear,
-                isNight);
+                isNight,
+                sectorIndex,
+                effectiveLootConfig);
 
             return new WorldLootPlanResult(plannedCrates, plannedLoose);
         }
@@ -652,7 +673,9 @@ namespace ZSE.Core.Simulation
             WorldLootPlanConfig cfg,
             IReadOnlyList<WorldObb2D> blockedObstacles,
             Func<SimVector3, LooseItemZoneKind, float, bool> isPositionClear,
-            bool isNight)
+            bool isNight,
+            int sectorIndex,
+            LootSystemConfig lootConfig)
         {
             var result = new List<PlannedLooseItemSpawn>();
             List<WorldLooseItemAnchorSpec> unique = DeduplicateAndSortLoose(looseAnchors);
@@ -723,13 +746,21 @@ namespace ZSE.Core.Simulation
             {
                 ResolvedLooseSlot slot = selected[i];
                 WorldLooseItemAnchorSpec anchor = slot.Anchor;
-                int effectiveTier = isNight &&
-                                    (anchor.ZoneKind == LooseItemZoneKind.OutdoorForest ||
-                                     anchor.ZoneKind == LooseItemZoneKind.OutdoorIndustrial)
-                    ? anchor.SectorRiskTier + 1
-                    : anchor.SectorRiskTier;
-                WeightedLootEntry[] table = GetLooseLootTable(anchor.ZoneKind);
-                WeightedLootEntry rolled = RollWeightedEntry(table, effectiveTier, ref rollRng);
+                string tableId = ResolveLooseItemTableId(anchor);
+                IReadOnlyList<LootItemTableEntry> table = lootConfig.GetLooseItemTable(tableId);
+                LootItemTableEntry rolled = RaidLootContainerPlanner.RollTableEntry(
+                    table,
+                    sectorIndex,
+                    isNight,
+                    lootConfig,
+                    excludedSet: null,
+                    ref rollRng);
+
+                if (rolled == null)
+                {
+                    continue;
+                }
+
                 int qty = NextIntInclusive(ref rollRng, rolled.MinQuantity, rolled.MaxQuantity);
                 if (isNight && IsHighTierAmmo(rolled.ItemId) && qty >= 2)
                 {
@@ -1134,160 +1165,65 @@ namespace ZSE.Core.Simulation
             }
         }
 
-        private static WeightedLootEntry[] GetLooseLootTable(LooseItemZoneKind zoneKind)
+        private static string ResolveLooseItemTableId(WorldLooseItemAnchorSpec anchor)
         {
-            switch (zoneKind)
+            if (IsIndoorZone(anchor.ZoneKind))
             {
-                case LooseItemZoneKind.HouseFloor:
-                    return new[]
-                    {
-                        new WeightedLootEntry("loot_canned_food", 16f, 0.00f, 1, 2),
-                        new WeightedLootEntry("loot_water_bottle", 16f, 0.00f, 1, 2),
-                        new WeightedLootEntry("loot_scrap_metal", 14f, 0.00f, 1, 3),
-                        new WeightedLootEntry("med_bandage", 11f, 0.00f, 1, 2),
-                        new WeightedLootEntry("ammo_9mm", 11f, 0.15f, 4, 12),
-                        new WeightedLootEntry("ammo_12g", 8f, 0.20f, 4, 8),
-                        new WeightedLootEntry("melee_crowbar", 7f, 0.00f, 1, 1),
-                        new WeightedLootEntry("melee_fire_axe", 4f, 0.35f, 1, 1),
-                        new WeightedLootEntry("melee_baseball_bat", 5f, 0.20f, 1, 1),
-                        new WeightedLootEntry("melee_machete", 4f, 0.35f, 1, 1),
-                        new WeightedLootEntry("melee_pipe_wrench", 4.5f, 0.25f, 1, 1),
-                        new WeightedLootEntry("loot_electronics", 7f, 0.20f, 1, 1),
-                        new WeightedLootEntry("loot_med_supplies", 8f, 0.15f, 1, 2),
-                        new WeightedLootEntry("loot_vehicle_parts", 5f, 0.20f, 1, 1),
-                        new WeightedLootEntry("loot_fuel_canister", 5f, 0.20f, 1, 1),
-                        new WeightedLootEntry("gun_shotgun_12g", 2.5f, 0.60f, 1, 1)
-                    };
+                switch (anchor.BuildingClass)
+                {
+                    case LootBuildingClass.MedicalPoi:
+                        return "poi_medical";
+                    case LootBuildingClass.SecurityMilitaryPoi:
+                    case LootBuildingClass.OutdoorCheckpoint:
+                        return "poi_security";
+                    case LootBuildingClass.WorkshopIndustrialPoi:
+                    case LootBuildingClass.OutdoorConstructionLoading:
+                        return "poi_workshop";
+                    case LootBuildingClass.RetailCivilPoi:
+                        return "poi_retail";
+                    case LootBuildingClass.OutdoorGardenShed:
+                        return "res_garage";
+                    case LootBuildingClass.Residential:
+                    default:
+                        if (ContainsGarageOrShedHint(anchor.BuildingId))
+                        {
+                            return "res_garage";
+                        }
 
-                case LooseItemZoneKind.HouseCounter:
-                    return new[]
-                    {
-                        new WeightedLootEntry("med_bandage", 15f, 0.00f, 1, 2),
-                        new WeightedLootEntry("loot_med_kit", 11f, 0.15f, 1, 2),
-                        new WeightedLootEntry("loot_med_supplies", 13f, 0.20f, 1, 2),
-                        new WeightedLootEntry("med_antidote", 4f, 0.65f, 1, 1),
-                        new WeightedLootEntry("loot_canned_food", 14f, 0.00f, 1, 2),
-                        new WeightedLootEntry("loot_water_bottle", 14f, 0.00f, 1, 2),
-                        new WeightedLootEntry("ammo_9mm", 10f, 0.15f, 4, 10),
-                        new WeightedLootEntry("melee_combat_knife", 6f, 0.25f, 1, 1),
-                        new WeightedLootEntry("gun_pistol_9mm", 3.5f, 0.55f, 1, 1),
-                        new WeightedLootEntry("mod_red_dot", 3f, 0.60f, 1, 1),
-                        new WeightedLootEntry("mod_tactical_light", 3.5f, 0.50f, 1, 1),
-                        new WeightedLootEntry("mod_quick_mag", 3f, 0.50f, 1, 1),
-                        new WeightedLootEntry("mod_laser_sight", 3f, 0.50f, 1, 1),
-                        new WeightedLootEntry("mod_muzzle_brake", 3f, 0.55f, 1, 1)
-                    };
-
-                case LooseItemZoneKind.OutdoorRoadside:
-                    return new[]
-                    {
-                        new WeightedLootEntry("loot_scrap_metal", 18f, 0.00f, 1, 3),
-                        new WeightedLootEntry("loot_vehicle_parts", 14f, 0.20f, 1, 1),
-                        new WeightedLootEntry("loot_fuel_canister", 16f, 0.20f, 1, 1),
-                        new WeightedLootEntry("loot_water_bottle", 15f, 0.00f, 1, 2),
-                        new WeightedLootEntry("loot_canned_food", 14f, 0.00f, 1, 2),
-                        new WeightedLootEntry("ammo_9mm", 12f, 0.15f, 4, 12),
-                        new WeightedLootEntry("ammo_12g", 8f, 0.20f, 4, 8),
-                        new WeightedLootEntry("med_bandage", 11f, 0.00f, 1, 2),
-                        new WeightedLootEntry("melee_crowbar", 7f, 0.00f, 1, 1),
-                        new WeightedLootEntry("melee_police_baton", 5f, 0.25f, 1, 1),
-                        new WeightedLootEntry("melee_pipe_wrench", 4.5f, 0.25f, 1, 1),
-                        new WeightedLootEntry("loot_med_kit", 6f, 0.20f, 1, 1),
-                        new WeightedLootEntry("gun_pistol_9mm", 3f, 0.55f, 1, 1)
-                    };
-
-                case LooseItemZoneKind.OutdoorGarden:
-                    return new[]
-                    {
-                        new WeightedLootEntry("loot_canned_food", 20f, 0.00f, 1, 2),
-                        new WeightedLootEntry("loot_water_bottle", 20f, 0.00f, 1, 2),
-                        new WeightedLootEntry("loot_scrap_metal", 16f, 0.00f, 1, 3),
-                        new WeightedLootEntry("med_bandage", 12f, 0.00f, 1, 2),
-                        new WeightedLootEntry("loot_med_supplies", 8f, 0.15f, 1, 2),
-                        new WeightedLootEntry("melee_fire_axe", 6f, 0.30f, 1, 1),
-                        new WeightedLootEntry("melee_combat_knife", 7f, 0.25f, 1, 1),
-                        new WeightedLootEntry("melee_baseball_bat", 6f, 0.20f, 1, 1),
-                        new WeightedLootEntry("melee_machete", 4.5f, 0.35f, 1, 1),
-                        new WeightedLootEntry("loot_vehicle_parts", 7f, 0.20f, 1, 1),
-                        new WeightedLootEntry("loot_fuel_canister", 6f, 0.15f, 1, 1)
-                    };
-
-                case LooseItemZoneKind.OutdoorForest:
-                    return new[]
-                    {
-                        new WeightedLootEntry("ammo_9mm", 13f, 0.10f, 4, 12),
-                        new WeightedLootEntry("ammo_12g", 11f, 0.20f, 4, 8),
-                        new WeightedLootEntry("ammo_556", 10f, 0.35f, 4, 10),
-                        new WeightedLootEntry("ammo_762", 9f, 0.35f, 6, 12),
-                        new WeightedLootEntry("ammo_308", 6f, 0.50f, 4, 8),
-                        new WeightedLootEntry("loot_canned_food", 14f, 0.00f, 1, 2),
-                        new WeightedLootEntry("loot_water_bottle", 14f, 0.00f, 1, 2),
-                        new WeightedLootEntry("med_bandage", 11f, 0.00f, 1, 2),
-                        new WeightedLootEntry("loot_med_kit", 8f, 0.15f, 1, 2),
-                        new WeightedLootEntry("med_antidote", 3f, 0.65f, 1, 1),
-                        new WeightedLootEntry("gun_shotgun_12g", 3.5f, 0.55f, 1, 1),
-                        new WeightedLootEntry("gun_carbine_556", 2.5f, 0.70f, 1, 1),
-                        new WeightedLootEntry("gun_dmr_sks", 3f, 0.65f, 1, 1),
-                        new WeightedLootEntry("gun_sniper_308", 2.5f, 0.75f, 1, 1),
-                        new WeightedLootEntry("mod_red_dot", 3.5f, 0.55f, 1, 1),
-                        new WeightedLootEntry("mod_scope_3x", 3.5f, 0.55f, 1, 1),
-                        new WeightedLootEntry("mod_scope_6x", 3f, 0.65f, 1, 1),
-                        new WeightedLootEntry("mod_bipod", 3.5f, 0.55f, 1, 1),
-                        new WeightedLootEntry("mod_tactical_light", 4f, 0.50f, 1, 1),
-                        new WeightedLootEntry("melee_machete", 4.5f, 0.40f, 1, 1)
-                    };
-
-                case LooseItemZoneKind.OutdoorIndustrial:
-                    return new[]
-                    {
-                        new WeightedLootEntry("loot_electronics", 18f, 0.20f, 1, 1),
-                        new WeightedLootEntry("loot_vehicle_parts", 18f, 0.20f, 1, 1),
-                        new WeightedLootEntry("loot_fuel_canister", 16f, 0.20f, 1, 1),
-                        new WeightedLootEntry("loot_scrap_metal", 18f, 0.00f, 1, 3),
-                        new WeightedLootEntry("ammo_556", 10f, 0.30f, 4, 10),
-                        new WeightedLootEntry("ammo_762", 9f, 0.30f, 6, 12),
-                        new WeightedLootEntry("ammo_308", 5f, 0.45f, 4, 8),
-                        new WeightedLootEntry("ammo_9mm", 11f, 0.10f, 4, 12),
-                        new WeightedLootEntry("loot_med_supplies", 8f, 0.20f, 1, 2),
-                        new WeightedLootEntry("melee_crowbar", 7f, 0.00f, 1, 1),
-                        new WeightedLootEntry("melee_pipe_wrench", 6f, 0.25f, 1, 1),
-                        new WeightedLootEntry("melee_sledgehammer", 4.5f, 0.45f, 1, 1),
-                        new WeightedLootEntry("med_bandage", 8f, 0.00f, 1, 2),
-                        new WeightedLootEntry("mod_suppressor", 3.5f, 0.65f, 1, 1),
-                        new WeightedLootEntry("mod_muzzle_brake", 3.5f, 0.55f, 1, 1),
-                        new WeightedLootEntry("mod_extended_mag", 4f, 0.55f, 1, 1),
-                        new WeightedLootEntry("mod_quick_mag", 3.5f, 0.50f, 1, 1),
-                        new WeightedLootEntry("mod_laser_sight", 3.5f, 0.50f, 1, 1),
-                        new WeightedLootEntry("mod_vertical_grip", 3.5f, 0.55f, 1, 1),
-                        new WeightedLootEntry("mod_tactical_stock", 3.5f, 0.55f, 1, 1),
-                        new WeightedLootEntry("gun_smg_9mm", 3.5f, 0.60f, 1, 1)
-                    };
-
-                case LooseItemZoneKind.OutdoorPark:
-                    return new[]
-                    {
-                        new WeightedLootEntry("loot_water_bottle", 19f, 0.00f, 1, 2),
-                        new WeightedLootEntry("loot_canned_food", 18f, 0.00f, 1, 2),
-                        new WeightedLootEntry("med_bandage", 14f, 0.00f, 1, 2),
-                        new WeightedLootEntry("loot_med_kit", 9f, 0.20f, 1, 2),
-                        new WeightedLootEntry("loot_med_supplies", 7f, 0.15f, 1, 2),
-                        new WeightedLootEntry("loot_scrap_metal", 11f, 0.00f, 1, 3),
-                        new WeightedLootEntry("loot_electronics", 6f, 0.20f, 1, 1),
-                        new WeightedLootEntry("ammo_9mm", 10f, 0.15f, 4, 10),
-                        new WeightedLootEntry("melee_combat_knife", 6f, 0.25f, 1, 1),
-                        new WeightedLootEntry("melee_police_baton", 4.5f, 0.25f, 1, 1),
-                        new WeightedLootEntry("melee_baseball_bat", 5f, 0.20f, 1, 1),
-                        new WeightedLootEntry("mod_tactical_light", 4f, 0.50f, 1, 1)
-                    };
-
-                default:
-                    return new[]
-                    {
-                        new WeightedLootEntry("loot_canned_food", 20f, 0.00f, 1, 2),
-                        new WeightedLootEntry("loot_water_bottle", 20f, 0.00f, 1, 2),
-                        new WeightedLootEntry("med_bandage", 15f, 0.00f, 1, 2)
-                    };
+                        return anchor.ZoneKind == LooseItemZoneKind.HouseCounter
+                            ? "res_counter"
+                            : "res_floor";
+                }
             }
+
+            switch (anchor.ZoneKind)
+            {
+                case LooseItemZoneKind.OutdoorRoadside:
+                    return "outdoor_roadside";
+                case LooseItemZoneKind.OutdoorGarden:
+                    return "outdoor_garden";
+                case LooseItemZoneKind.OutdoorForest:
+                    return "outdoor_forest";
+                case LooseItemZoneKind.OutdoorIndustrial:
+                    return "outdoor_industrial";
+                case LooseItemZoneKind.OutdoorPark:
+                    return "outdoor_park";
+                default:
+                    return "res_floor";
+            }
+        }
+
+        private static bool ContainsGarageOrShedHint(string buildingId)
+        {
+            if (string.IsNullOrEmpty(buildingId))
+            {
+                return false;
+            }
+
+            return buildingId.IndexOf("garage", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   buildingId.IndexOf("schuppen", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   buildingId.IndexOf("shed", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   buildingId.IndexOf("werkstatt", StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
         private static WeightedLootEntry RollWeightedEntry(WeightedLootEntry[] table, int sectorRiskTier, ref uint rng)
