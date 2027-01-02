@@ -165,7 +165,7 @@
                     <ui:Label text="WASD Laufen · SHIFT Sprint · SPACE Springen · C Ducken" class="control-line" />
                     <ui:Label text="Q / E Lehnen · RMB Zielen · SHIFT (ADS) Atem" class="control-line" />
                     <ui:Label text="1/2 Waffenslots · 3 Fäuste · Rad Wechseln · R Laden · X Feuermodus · LMB" class="control-line" />
-                    <ui:Label text="TAB / I Inventar · J Aufträge · E Looten · F Lampe" class="control-line" />
+                    <ui:Label text="TAB / I Inventar · J Aufträge · E Durchsuchen / Aufheben · F Lampe" class="control-line" />
                     <ui:Label text="B Verband · V Medkit · H Gegenmittel" class="control-line" />
                     <ui:Label text="N Tag/Nacht · ESC Menü / Maus · F8 Bug" class="control-line" />
                 </ui:VisualElement>

@@ -996,7 +996,7 @@ namespace ZSE.Game.Runtime
             if (!ok && _uiController != null)
             {
                 _uiController.SetLoadoutModFeedback(
-                    toSecure ? "Secure Container voll (max. 3 Einträge) oder Item nicht zulässig." : "Gegenstand konnte nicht in den Einsatz-Rucksack gepackt werden.",
+                    toSecure ? "Schutzfach voll (max. 3 Plätze) oder Gegenstand nicht zulässig." : "Gegenstand konnte nicht in den Einsatz-Rucksack gepackt werden.",
                     isWarning: true);
             }
         }
@@ -1008,7 +1008,7 @@ namespace ZSE.Game.Runtime
             if (!ok && _uiController != null)
             {
                 _uiController.SetLoadoutModFeedback(
-                    toSecure ? "Secure Container voll (max. 3 Einträge) oder Item nicht zulässig." : "Gegenstand konnte nicht in den Einsatz-Rucksack gepackt werden.",
+                    toSecure ? "Schutzfach voll (max. 3 Plätze) oder Gegenstand nicht zulässig." : "Gegenstand konnte nicht in den Einsatz-Rucksack gepackt werden.",
                     isWarning: true);
             }
         }
@@ -1019,7 +1019,7 @@ namespace ZSE.Game.Runtime
             bool ok = _app.TryUnpackHubLoadoutInstanceToStash(instanceId, fromSecure, qty, targetX, targetY, targetRot);
             if (!ok && _uiController != null)
             {
-                _uiController.SetLoadoutModFeedback("Kein Platz im Stash-Raster.", isWarning: true);
+                _uiController.SetLoadoutModFeedback("Kein Platz im Lager-Raster.", isWarning: true);
             }
         }
 
@@ -1029,7 +1029,7 @@ namespace ZSE.Game.Runtime
             if (!_app.TryTransferHubLoadoutItem(instanceId, fromSecure, targetX, targetY, targetRot) && _uiController != null)
             {
                 _uiController.SetLoadoutModFeedback(
-                    fromSecure ? "Übertragung in den Einsatz-Rucksack fehlgeschlagen." : "Secure Container voll (max. 3 Einträge) oder Item nicht zulässig.",
+                    fromSecure ? "Übertragung in den Einsatz-Rucksack fehlgeschlagen." : "Schutzfach voll (max. 3 Plätze) oder Gegenstand nicht zulässig.",
                     isWarning: true);
             }
         }

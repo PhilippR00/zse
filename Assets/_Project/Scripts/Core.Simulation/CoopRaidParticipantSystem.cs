@@ -1734,14 +1734,14 @@ namespace ZSE.Core.Simulation
                 {
                     if (!string.Equals(placed.ItemId, def.Id, StringComparison.Ordinal) || placed.Quantity <= 0)
                     {
-                        feedbackDe = $"Kein {def.DisplayName} im gewählten Container.";
+                        feedbackDe = $"Kein {def.DisplayName} im gewählten Behälter.";
                         return false;
                     }
                 }
                 else if (grid.GetCount(def.Id) <= 0)
                 {
                     // Client-sent GUIDs differ from Host GUIDs; fall back to itemId inside the requested container only.
-                    feedbackDe = $"Kein {def.DisplayName} im gewählten Container.";
+                    feedbackDe = $"Kein {def.DisplayName} im gewählten Behälter.";
                     return false;
                 }
             }
@@ -1749,7 +1749,7 @@ namespace ZSE.Core.Simulation
             {
                 if (p.Loadout.SecureGrid.GetCount(def.Id) <= 0)
                 {
-                    feedbackDe = $"Kein {def.DisplayName} im Sicherungscontainer.";
+                    feedbackDe = $"Kein {def.DisplayName} im Schutzfach.";
                     return false;
                 }
             }

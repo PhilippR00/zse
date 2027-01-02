@@ -92,7 +92,7 @@ namespace ZSE.Game.Runtime
             }
 
             string feedbackMsg = isUndersupplied && !_crewFeedbackIsWarning
-                ? "WARNUNG: CREW UNTERVERSORGT! Alle Crew-Boni sind pausiert. Nachversorgen aus dem Stash reaktiviert alle Boni sofort."
+                ? "WARNUNG: CREW UNTERVERSORGT! Alle Crew-Boni sind pausiert. Nachversorgen aus dem Lager reaktiviert alle Boni sofort."
                 : _crewFeedbackMessage;
             bool feedbackWarn = _crewFeedbackIsWarning || isUndersupplied;
             bool showCrewFeedback = !string.IsNullOrWhiteSpace(feedbackMsg);
@@ -309,7 +309,7 @@ namespace ZSE.Game.Runtime
             }
             else if (isUndersupplied)
             {
-                var warnLine = new Label("Alle Boni pausiert! Sobald Konserven & Wasser im Stash liegen, oben nachversorgen.");
+                var warnLine = new Label("Alle Boni pausiert! Sobald Konserven & Wasser im Lager liegen, oben nachversorgen.");
                 warnLine.AddToClassList("crew-summary-line");
                 warnLine.AddToClassList("crew-summary-line-warn");
                 sumList.Add(warnLine);
@@ -1487,7 +1487,7 @@ namespace ZSE.Game.Runtime
 
                         var loadoutBox = new VisualElement();
                         loadoutBox.AddToClassList("coop-loadout-box");
-                        var loadoutEyebrow = new Label("AKTIVES LOADOUT");
+                        var loadoutEyebrow = new Label("AKTIVE AUSRÜSTUNG");
                         loadoutEyebrow.AddToClassList("micro-label");
                         var loadoutTxt = new Label(member.LoadoutSummary)
                         {
@@ -1518,7 +1518,7 @@ namespace ZSE.Game.Runtime
                         {
                             var foot = new Label(member.IsHost
                                 ? "Gruppenleiter (synchronisiert Sitzung & Gegner)."
-                                : "Eigener Überlebender, Stash & Secure Container.");
+                                : "Eigener Überlebender, Lager & Schutzfach.");
                             foot.AddToClassList("coop-footnote");
                             card.Add(foot);
                         }

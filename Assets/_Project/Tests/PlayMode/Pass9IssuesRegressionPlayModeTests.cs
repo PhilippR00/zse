@@ -102,7 +102,7 @@ namespace ZSE.Tests.PlayMode
             Label secBadge = hubUi.Root.Q<Label>("hub-secure-cells-value");
             Assert.That(bpBadge != null && bpBadge.text.Contains("POSTEN") && !bpBadge.text.Contains("/ 30"), Is.True,
                 $"Expected weight-list backpack badge, got '{bpBadge?.text}'.");
-            Assert.That(secBadge != null && secBadge.text.Contains("0 / 3 ITEMS") && !secBadge.text.Contains("/ 4"), Is.True,
+            Assert.That(secBadge != null && secBadge.text.Contains("0 / 3 PLÄTZE") && !secBadge.text.Contains("/ 4"), Is.True,
                 $"Expected 3-entry secure badge, got '{secBadge?.text}'.");
         }
 

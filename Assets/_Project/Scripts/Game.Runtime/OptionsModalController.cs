@@ -788,7 +788,7 @@ namespace ZSE.Game.Runtime
             EnsureSettingsNormalized();
             var preset = (GraphicsQualityPreset)idx;
             _currentSettings.Graphics.ApplyPreset(preset);
-            _statusMessage = string.Format(CultureInfo.InvariantCulture, "Grafik-Preset: {0} übernommen.", FormatPresetLabel(preset));
+            _statusMessage = string.Format(CultureInfo.InvariantCulture, "Grafik-Vorlage: {0} übernommen.", FormatPresetLabel(preset));
             Render();
             SettingsChanged?.Invoke(_currentSettings.Clone(), _statusMessage);
         }

@@ -301,7 +301,7 @@ namespace ZSE.Game.Runtime
                     }
                     else if (!isUnlimitedStash && failReason == TradeFailureReason.InsufficientStashSpace)
                     {
-                        buyBtn.text = "STASH VOLL";
+                        buyBtn.text = "LAGER VOLL";
                     }
                     else
                     {
@@ -336,7 +336,7 @@ namespace ZSE.Game.Runtime
                 List<ItemStack> stashStacks = profile != null ? profile.Stash.ToSortedList() : new List<ItemStack>();
                 if (stashStacks.Count == 0)
                 {
-                    var empty = new Label("Stash ist leer. Finde Bergungsgut im Einsatz, um es hier zu verkaufen.");
+                    var empty = new Label("Lager ist leer. Finde Bergungsgut im Einsatz, um es hier zu verkaufen.");
                     empty.AddToClassList("empty-hint");
                     _traderSellList.Add(empty);
                 }
@@ -547,7 +547,7 @@ namespace ZSE.Game.Runtime
 
                     if (visibleSell == 0)
                     {
-                        var emptySellFilter = new Label("Keine Gegenstände dieser Kategorie im Stash.");
+                        var emptySellFilter = new Label("Keine Gegenstände dieser Kategorie im Lager.");
                         emptySellFilter.AddToClassList("empty-hint");
                         _traderSellList.Add(emptySellFilter);
                     }
@@ -1400,7 +1400,7 @@ namespace ZSE.Game.Runtime
                     }
                     else if (!isUnlimitedStash && check.FailureReason == CraftFailureReason.InsufficientStashSpace)
                     {
-                        craftBtn.text = "STASH VOLL";
+                        craftBtn.text = "LAGER VOLL";
                     }
                     else
                     {

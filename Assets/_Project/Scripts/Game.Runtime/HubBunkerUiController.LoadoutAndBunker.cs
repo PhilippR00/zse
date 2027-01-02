@@ -757,7 +757,7 @@ namespace ZSE.Game.Runtime
                         PackItemToLoadoutRequested?.Invoke(capturedItemId, 1, false, null, null, null);
                     });
                     btnBp.name = "stash-pack-bp-" + stack.ItemId;
-                    btnBp.text = "→ BP";
+                    btnBp.text = "→ RUCK";
                     btnBp.AddToClassList("stash-pack-btn");
                     packActions.Add(btnBp);
 
@@ -769,7 +769,7 @@ namespace ZSE.Game.Runtime
                             PackItemToLoadoutRequested?.Invoke(capturedItemId, 1, true, null, null, null);
                         });
                         btnSec.name = "stash-pack-sec-" + stack.ItemId;
-                        btnSec.text = "→ SEC";
+                        btnSec.text = "→ FACH";
                         btnSec.AddToClassList("stash-pack-btn");
                         btnSec.AddToClassList("stash-pack-btn-sec");
                         packActions.Add(btnSec);
@@ -929,7 +929,7 @@ namespace ZSE.Game.Runtime
                 PackStashInstanceToLoadoutRequested?.Invoke(capturedInstanceId, false, 1, null, null, null);
             });
             btnBp.name = "stash-pack-bp-" + placement.InstanceId;
-            btnBp.text = "→ BP";
+            btnBp.text = "→ RUCK";
             btnBp.AddToClassList("stash-pack-btn");
             packActions.Add(btnBp);
 
@@ -941,7 +941,7 @@ namespace ZSE.Game.Runtime
                     PackStashInstanceToLoadoutRequested?.Invoke(capturedInstanceId, true, 1, null, null, null);
                 });
                 btnSec.name = "stash-pack-sec-" + placement.InstanceId;
-                btnSec.text = "→ SEC";
+                btnSec.text = "→ FACH";
                 btnSec.AddToClassList("stash-pack-btn");
                 btnSec.AddToClassList("stash-pack-btn-sec");
                 packActions.Add(btnSec);
@@ -971,7 +971,7 @@ namespace ZSE.Game.Runtime
             row.name = (toSecure ? "stash-pack-row-sec-" : "stash-pack-row-bp-") + itemId;
             row.AddToClassList("stash-pack-row");
 
-            var tag = new Label(toSecure ? "SEC" : "BP");
+            var tag = new Label(toSecure ? "FACH" : "RUCK");
             tag.AddToClassList("stash-pack-row-tag");
             if (toSecure)
             {
@@ -1141,7 +1141,7 @@ namespace ZSE.Game.Runtime
                 int secMax = secGrid.MaxEntries > 0 ? secGrid.MaxEntries : Math.Max(1, _session.Profile.SecureContainerCapacity);
                 _hubSecureCellsValue.text = string.Format(
                     CultureInfo.InvariantCulture,
-                    "{0} / {1} ITEMS",
+                    "{0} / {1} PLÄTZE",
                     secGrid.EntryCount,
                     secMax);
             }
@@ -1176,7 +1176,7 @@ namespace ZSE.Game.Runtime
 
             if (!isSecure && placements.Count == 0)
             {
-                var emptyLbl = new Label("Rucksack ist leer · Items aus dem Lager hinzufügen oder hierhin ziehen.");
+                var emptyLbl = new Label("Rucksack ist leer · Gegenstände aus dem Lager hinzufügen oder hierhin ziehen.");
                 emptyLbl.name = "hub-backpack-empty-hint";
                 emptyLbl.AddToClassList("hub-loadout-empty-row");
                 listContainer.Add(emptyLbl);
@@ -1321,7 +1321,7 @@ namespace ZSE.Game.Runtime
 
                     var slotLbl = new Label(string.Format(
                         CultureInfo.InvariantCulture,
-                        "FREIER SLOT {0} / {1} · Item hierhin ziehen",
+                        "FREIER PLATZ {0} / {1} · Gegenstand hierhin ziehen",
                         slotIdx + 1,
                         maxEntries))
                     {
@@ -1388,7 +1388,7 @@ namespace ZSE.Game.Runtime
                     itemName,
                     sel.Quantity,
                     w,
-                    _selectedLoadoutTileInSecure ? "SECURE" : "RUCKSACK");
+                    _selectedLoadoutTileInSecure ? "SCHUTZFACH" : "RUCKSACK");
             }
 
             bool selPartial = cfg.TryGetItem(sel.ItemId, out ItemDefinition selDef) &&
@@ -1414,7 +1414,7 @@ namespace ZSE.Game.Runtime
 
             if (_hubTileTransferBtn != null)
             {
-                _hubTileTransferBtn.text = _selectedLoadoutTileInSecure ? "↔ RUCKSACK" : "↔ SECURE";
+                _hubTileTransferBtn.text = _selectedLoadoutTileInSecure ? "↔ RUCKSACK" : "↔ SCHUTZFACH";
             }
         }
 

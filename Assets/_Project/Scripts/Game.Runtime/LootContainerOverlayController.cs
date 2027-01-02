@@ -429,7 +429,7 @@ namespace ZSE.Game.Runtime
 
             if (_searchTitle != null)
             {
-                string label = string.IsNullOrWhiteSpace(_searchContainerLabel) ? "Container" : _searchContainerLabel;
+                string label = string.IsNullOrWhiteSpace(_searchContainerLabel) ? "Behälter" : _searchContainerLabel;
                 _searchTitle.text = string.Format(CultureInfo.InvariantCulture, "Durchsuche {0}...", label);
             }
 
@@ -635,7 +635,7 @@ namespace ZSE.Game.Runtime
 
             var secureBtn = new Button();
             secureBtn.name = string.Format(CultureInfo.InvariantCulture, "loot-item-secure-btn-{0}", capturedSlotIndex);
-            secureBtn.text = "SECURE";
+            secureBtn.text = "SCHUTZFACH";
             secureBtn.AddToClassList("loot-item-secure-btn");
             secureBtn.SetEnabled(canSecure);
             secureBtn.clicked += () =>
@@ -716,7 +716,7 @@ namespace ZSE.Game.Runtime
             {
                 _securePill.text = string.Format(
                     CultureInfo.InvariantCulture,
-                    "SECURE {0}/{1}",
+                    "SCHUTZFACH {0}/{1}",
                     _secureUsedCount,
                     _secureMaxCount);
             }

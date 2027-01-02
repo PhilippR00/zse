@@ -248,7 +248,15 @@ namespace ZSE.Tests.PlayMode
             Assert.That(card1, Is.Not.Null, "Expected loot-item-card-1.");
             Assert.That(card2, Is.Not.Null, "Expected loot-item-card-2.");
             Assert.That(overlayRoot.Q<Label>("loot-weight-label"), Is.Not.Null, "Expected weight label.");
-            Assert.That(overlayRoot.Q<Label>("loot-secure-pill"), Is.Not.Null, "Expected SECURE pill.");
+            Label securePill = overlayRoot.Q<Label>("loot-secure-pill");
+            Assert.That(securePill, Is.Not.Null, "Expected SCHUTZFACH pill.");
+            Assert.That(securePill.text, Does.StartWith("SCHUTZFACH "));
+            Assert.That(securePill.text, Does.Contain("/3"));
+            Assert.That(securePill.text, Does.Not.Contain("SECURE"));
+            Button secureBtn0 = overlayRoot.Q<Button>("loot-item-secure-btn-0");
+            Assert.That(secureBtn0, Is.Not.Null, "Expected loot-item-secure-btn-0.");
+            Assert.That(secureBtn0.text, Is.EqualTo("SCHUTZFACH"));
+            Assert.That(secureBtn0.text, Does.Not.Contain("SECURE"));
 
             // 4. Click slot 0 -> lands in backpack, RemainingItemCount == 2, prompt updated
             int foodBefore = coord.Session.CurrentRaid.BackpackGrid.GetCount("loot_canned_food");
@@ -295,7 +303,8 @@ namespace ZSE.Tests.PlayMode
 
             Button secureBtn1 = overlayRoot.Q<Button>("loot-item-secure-btn-1");
             Assert.That(secureBtn1, Is.Not.Null, "Expected loot-item-secure-btn-1.");
-            Assert.That(secureBtn1.enabledSelf, Is.True, "SECURE button must be enabled when Secure container has room.");
+            Assert.That(secureBtn1.text, Is.EqualTo("SCHUTZFACH"));
+            Assert.That(secureBtn1.enabledSelf, Is.True, "SCHUTZFACH button must be enabled when Secure container has room.");
             DispatchSubmitEvent(secureBtn1);
             yield return null;
 
@@ -324,6 +333,8 @@ namespace ZSE.Tests.PlayMode
             Label emptyState = overlayRoot.Q<Label>("loot-popup-empty-state");
             Assert.That(emptyState, Is.Not.Null, "Expected loot-popup-empty-state.");
             Assert.That(emptyState.ClassListContains("hidden"), Is.False, "Empty container popup must show loot-popup-empty-state.");
+            Assert.That(emptyState.text, Does.Contain("Behälter ist leer"));
+            Assert.That(emptyState.text, Does.Not.Contain("Container"));
 
             coord.CloseLootContainerPopup();
         }

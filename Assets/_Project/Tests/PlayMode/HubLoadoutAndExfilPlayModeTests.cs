@@ -235,7 +235,7 @@ namespace ZSE.Tests.PlayMode
             Assert.That(bpBadge.text, Does.Not.Contain("/ 30"));
             Assert.That(bpBadge.text, Does.Not.Contain("ZELLEN"));
             Assert.That(secBadge, Is.Not.Null);
-            Assert.That(secBadge.text, Is.EqualTo("3 / 3 ITEMS"));
+            Assert.That(secBadge.text, Is.EqualTo("3 / 3 PLÄTZE"));
             Assert.That(secBadge.text, Does.Not.Contain("/ 4"));
             Assert.That(secBadge.text, Does.Not.Contain("ZELLEN"));
 

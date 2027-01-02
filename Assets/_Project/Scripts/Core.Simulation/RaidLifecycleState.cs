@@ -1046,14 +1046,14 @@ namespace ZSE.Core.Simulation
 
             if (toSecureContainer && IsRaidOnlyItem(oldWeaponId))
             {
-                return new WeaponEquipSwapResult(false, oldIsFirearm ? ActiveWeaponSlot.Firearm : ActiveWeaponSlot.Melee, string.Empty, oldWeaponId, string.Empty, oldAmmoId, WeaponAttachmentFlags.None, WeaponAttachmentFlags.None, false, "Nur In-Raid — kann nicht im Secure Container verstaut werden!", slotIndex);
+                return new WeaponEquipSwapResult(false, oldIsFirearm ? ActiveWeaponSlot.Firearm : ActiveWeaponSlot.Melee, string.Empty, oldWeaponId, string.Empty, oldAmmoId, WeaponAttachmentFlags.None, WeaponAttachmentFlags.None, false, "Nur im Einsatz — kann nicht im Schutzfach verstaut werden!", slotIndex);
             }
 
             InventoryGrid destGrid = toSecureContainer ? SecureGrid : BackpackGrid;
             if (!destGrid.CanAutoAdd(oldWeaponId, 1, _config, oldAttachments))
             {
                 string fullMsg = toSecureContainer
-                    ? $"Secure Container voll (max. {SecureGrid.MaxEntries} Items)!"
+                    ? $"Schutzfach voll (max. {SecureGrid.MaxEntries} Plätze)!"
                     : "Kein Platz im Rucksack für diese Waffe.";
                 return new WeaponEquipSwapResult(false, oldIsFirearm ? ActiveWeaponSlot.Firearm : ActiveWeaponSlot.Melee, string.Empty, oldWeaponId, string.Empty, oldAmmoId, WeaponAttachmentFlags.None, WeaponAttachmentFlags.None, false, fullMsg, slotIndex);
             }
@@ -1070,7 +1070,7 @@ namespace ZSE.Core.Simulation
             {
                 RestoreGridsFromSnapshot(bpSnapshot, secSnapshot);
                 string fullMsg = toSecureContainer
-                    ? $"Secure Container voll (max. {SecureGrid.MaxEntries} Items)!"
+                    ? $"Schutzfach voll (max. {SecureGrid.MaxEntries} Plätze)!"
                     : "Kein Platz im Rucksack für diese Waffe.";
                 return new WeaponEquipSwapResult(false, oldIsFirearm ? ActiveWeaponSlot.Firearm : ActiveWeaponSlot.Melee, string.Empty, oldWeaponId, string.Empty, oldAmmoId, WeaponAttachmentFlags.None, WeaponAttachmentFlags.None, false, fullMsg, slotIndex);
             }
@@ -1080,7 +1080,7 @@ namespace ZSE.Core.Simulation
             SyncLegacyMirrors();
 
             string oldName = _config.GetDisplayName(oldWeaponId);
-            string destLabel = toSecureContainer ? "Secure Container" : "Rucksack";
+            string destLabel = toSecureContainer ? "Schutzfach" : "Rucksack";
             return new WeaponEquipSwapResult(
                 true,
                 ActiveWeaponSlot.Unarmed,

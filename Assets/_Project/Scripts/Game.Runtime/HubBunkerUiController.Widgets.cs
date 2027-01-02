@@ -98,7 +98,7 @@ namespace ZSE.Game.Runtime
                 ItemCategory.Antidote => "Medizin / Antivirus",
                 ItemCategory.Medical => "Feldmedizin",
                 ItemCategory.Consumable => "Proviant",
-                _ => "Versorgung / Loot"
+                _ => "Versorgung / Beute"
             };
         }
 
@@ -111,7 +111,7 @@ namespace ZSE.Game.Runtime
                 ItemCategory.WeaponAttachment => "MOD",
                 ItemCategory.Ammo => "MUN",
                 ItemCategory.Antidote => "MED",
-                _ => "LOOT"
+                _ => "BEUTE"
             };
         }
 

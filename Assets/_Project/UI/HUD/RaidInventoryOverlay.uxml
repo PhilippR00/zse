@@ -81,7 +81,7 @@
                         <ui:VisualElement name="inv-backpack-list" class="inv-item-list" />
                     </ui:ScrollView>
 
-                    <ui:Label name="inv-grid-hint" text="Klick: Auswählen / Modden · Ziehen: Ausrüsten, Waffen-Slots tauschen oder in Rucksack/Secure legen" class="inv-grid-hint" />
+                    <ui:Label name="inv-grid-hint" text="Klick: Auswählen / Modden · Ziehen: Ausrüsten, Waffenplätze tauschen oder in Rucksack/Schutzfach legen" class="inv-grid-hint" />
                 </ui:VisualElement>
 
                 <!-- COLUMN 2: SECURE CONTAINER (3 ITEMS) + SURVIVAL VITALS -->
@@ -92,9 +92,9 @@
                         <ui:VisualElement class="inv-panel-header">
                             <ui:VisualElement class="inv-panel-header-left">
                                 <ui:Label text="GESCHÜTZT · BLEIBT BEI TOD" class="inv-panel-eyebrow inv-eyebrow-secure" />
-                                <ui:Label text="SECURE CONTAINER" class="inv-panel-title" />
+                                <ui:Label text="SCHUTZFACH" class="inv-panel-title" />
                             </ui:VisualElement>
-                            <ui:Label name="inv-secure-cells" text="0 / 3 ITEMS" class="inv-meta-badge inv-meta-secure" />
+                            <ui:Label name="inv-secure-cells" text="0 / 3 PLÄTZE" class="inv-meta-badge inv-meta-secure" />
                         </ui:VisualElement>
 
                         <ui:VisualElement name="inv-secure-list" class="inv-item-list inv-secure-list" />
@@ -154,7 +154,7 @@
                             <ui:VisualElement name="inv-inspect-icon" class="inv-inspect-icon" />
                             <ui:VisualElement class="inv-inspect-heading">
                                 <ui:Label name="inv-inspect-name" text="Kein Gegenstand gewählt" class="inv-inspect-name" />
-                                <ui:Label name="inv-inspect-category" text="Wähle ein Item oder einen Waffen-Slot" class="inv-inspect-category" />
+                                <ui:Label name="inv-inspect-category" text="Wähle einen Gegenstand oder einen Waffenplatz" class="inv-inspect-category" />
                             </ui:VisualElement>
                         </ui:VisualElement>
 
@@ -217,9 +217,9 @@
                     <!-- ACTION BUTTONS (FIXED FOOTER — NEVER CLIPPED) -->
                     <ui:VisualElement class="inv-actions-stack">
                         <ui:Button name="inv-btn-use" text="BENUTZEN" class="inv-action-btn inv-action-primary" />
-                        <ui:Button name="inv-btn-transfer" text="→ SECURE" class="inv-action-btn inv-action-spaced" />
+                        <ui:Button name="inv-btn-transfer" text="→ SCHUTZFACH" class="inv-action-btn inv-action-spaced" />
                         <ui:Button name="inv-btn-split" text="HALBIEREN" class="inv-action-btn inv-action-spaced" />
-                        <ui:Button name="inv-btn-drop" text="ABLEGEN / DROPPEN" class="inv-action-btn inv-action-danger inv-action-spaced" />
+                        <ui:Button name="inv-btn-drop" text="ABLEGEN" class="inv-action-btn inv-action-danger inv-action-spaced" />
                     </ui:VisualElement>
                 </ui:VisualElement>
 

@@ -103,7 +103,7 @@ namespace ZSE.Tests.PlayMode
             Assert.That(bpBadge.text, Does.Contain("POSTEN"));
             Assert.That(bpBadge.text, Does.Contain("kg"));
             Assert.That(bpBadge.text, Does.Not.Contain("ZELLEN"));
-            Assert.That(secBadge.text, Is.EqualTo("3 / 3 ITEMS"));
+            Assert.That(secBadge.text, Is.EqualTo("3 / 3 PLÄTZE"));
             Assert.That(weightLabel.text, Does.Contain("kg"));
             Assert.That(weightEffects.text, Does.Contain("Arm-Ausdauer unberührt"));
             Assert.That(weightEffects.text, Does.Contain("+10.0 kg Skill"));

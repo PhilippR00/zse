@@ -92,7 +92,7 @@ namespace ZSE.Tests.PlayMode
             Assert.That(controller.IsSummaryVisible, Is.True);
             Assert.That(controller.CurrentOutcomeTitle, Is.EqualTo("EXTRAHIERT"));
             Assert.That(rootVisualElement.Q<Label>("summary-duration-value").text, Is.EqualTo("02:05"));
-            Assert.That(rootVisualElement.Q<Label>("summary-looted-items-value").text, Is.EqualTo("3 Items"));
+            Assert.That(rootVisualElement.Q<Label>("summary-looted-items-value").text, Is.EqualTo("3 Gegenstände"));
             Assert.That(rootVisualElement.Q<Label>("summary-earned-credits-value").text, Is.EqualTo("+100 CR"));
             Assert.That(rootVisualElement.Q<Label>("summary-kills-value").text, Is.EqualTo("4"));
             Assert.That(rootVisualElement.Q<Label>("summary-zombies-value").text, Is.EqualTo("3"));
@@ -144,7 +144,7 @@ namespace ZSE.Tests.PlayMode
             Assert.That(controller.IsSummaryVisible, Is.True);
             Assert.That(controller.CurrentOutcomeTitle, Is.EqualTo("GESTORBEN"));
             Assert.That(rootVisualElement.Q<Label>("summary-earned-credits-value").text, Is.EqualTo("+0 CR"));
-            Assert.That(rootVisualElement.Q<Label>("summary-looted-items-value").text, Is.EqualTo("2 Items"));
+            Assert.That(rootVisualElement.Q<Label>("summary-looted-items-value").text, Is.EqualTo("2 Gegenstände"));
             Assert.That(rootVisualElement.Q<Label>("summary-level-label").text, Is.EqualTo("LEVEL 2 · VORSTADT-ÜBERLEBENDER"));
             Assert.That(rootVisualElement.Q<Label>("summary-xp-progress-text").text, Is.EqualTo("20 / 900 XP"));
             Assert.That(rootVisualElement.Q<Label>("summary-xp-remaining-text").text, Is.EqualTo("Noch 880 XP bis Level 3"));

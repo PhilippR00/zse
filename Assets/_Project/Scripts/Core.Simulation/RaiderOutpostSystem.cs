@@ -851,7 +851,7 @@ namespace ZSE.Core.Simulation
                     }
 
                     string name = ResolveItemLabel(st.ItemId, resolveDisplayName);
-                    string secureTag = st.PreferSecure ? " (Secure)" : string.Empty;
+                    string secureTag = st.PreferSecure ? " (Schutzfach)" : string.Empty;
                     addedParts.Add($"{name} x{st.Quantity}{secureTag}");
                 }
             }

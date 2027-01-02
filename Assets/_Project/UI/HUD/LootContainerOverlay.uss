@@ -362,6 +362,7 @@ Zero hardcoded colors; zero loud yellow eyebrows; zero deprecated scale modes.
 }
 
 .loot-item-secure-btn {
+    min-width: 94px;
     height: 30px;
     padding: 0 10px;
     margin: 0;
@@ -369,6 +370,7 @@ Zero hardcoded colors; zero loud yellow eyebrows; zero deprecated scale modes.
     color: var(--zse-text-primary);
     font-size: var(--zse-font-xs);
     -unity-font-style: bold;
+    -unity-text-align: middle-center;
     letter-spacing: 0.6px;
     border-width: 1px;
     border-color: var(--zse-border-amber-soft);
