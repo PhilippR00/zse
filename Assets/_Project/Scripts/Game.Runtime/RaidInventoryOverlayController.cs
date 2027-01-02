@@ -1099,7 +1099,7 @@ namespace ZSE.Game.Runtime
                     var emptySlot = new VisualElement();
                     emptySlot.name = string.Format(CultureInfo.InvariantCulture, "sec-empty-slot-{0}", slotIdx);
                     emptySlot.AddToClassList("inv-secure-empty-slot");
-                    var lbl = new Label(string.Format(CultureInfo.InvariantCulture, "FREIER SLOT {0} / {1}", slotIdx + 1, maxEntries));
+                    var lbl = new Label(string.Format(CultureInfo.InvariantCulture, "FREIER PLATZ {0} / {1}", slotIdx + 1, maxEntries));
                     lbl.AddToClassList("inv-secure-empty-label");
                     emptySlot.Add(lbl);
                     listContainer.Add(emptySlot);

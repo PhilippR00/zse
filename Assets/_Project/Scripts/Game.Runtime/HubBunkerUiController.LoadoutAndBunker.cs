@@ -971,7 +971,7 @@ namespace ZSE.Game.Runtime
             row.name = (toSecure ? "stash-pack-row-sec-" : "stash-pack-row-bp-") + itemId;
             row.AddToClassList("stash-pack-row");
 
-            var tag = new Label(toSecure ? "SEC" : "BP");
+            var tag = new Label(toSecure ? "FACH" : "RUCK");
             tag.AddToClassList("stash-pack-row-tag");
             if (toSecure)
             {
